@@ -1,0 +1,308 @@
+[
+  {
+    "id": "wf-avocado",
+    "item_name": "Fresh Hass Avocado",
+    "aliases": ["avocado", "guacamole", "fruit", "produce", "green"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Ultra-low net carbs (1.8g/100g) packed with heart-healthy monounsaturated fats and fiber.",
+    "per_100g": { "calories": 160, "total_carbs_g": 8.5, "dietary_fiber_g": 6.7, "total_sugars_g": 0.7, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 1.8, "protein_g": 2.0, "fat_g": 14.7 },
+    "portion_presets": [
+      { "label": "1/2 avocado", "grams": 75 },
+      { "label": "1/2 cup cubed", "grams": 75 },
+      { "label": "1 cup cubed", "grams": 150 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-romaine",
+    "item_name": "Fresh Romaine Lettuce",
+    "aliases": ["lettuce", "romaine", "salad", "leafy vegetable", "greens", "vegetable", "leaf"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Negligible net carbs (1.2g/100g); ideal high-volume base for keto salads and bowls.",
+    "per_100g": { "calories": 17, "total_carbs_g": 3.3, "dietary_fiber_g": 2.1, "total_sugars_g": 1.2, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 1.2, "protein_g": 1.2, "fat_g": 0.3 },
+    "portion_presets": [
+      { "label": "1 cup shredded", "grams": 47 },
+      { "label": "2 cups shredded", "grams": 94 },
+      { "label": "1/2 cup", "grams": 24 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-spinach",
+    "item_name": "Fresh Baby Spinach",
+    "aliases": ["spinach", "leafy vegetable", "greens", "salad", "herb", "vegetable"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Very low net carbs (1.4g/100g) rich in micronutrients and fiber.",
+    "per_100g": { "calories": 23, "total_carbs_g": 3.6, "dietary_fiber_g": 2.2, "total_sugars_g": 0.4, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 1.4, "protein_g": 2.9, "fat_g": 0.4 },
+    "portion_presets": [
+      { "label": "1 cup raw", "grams": 30 },
+      { "label": "2 cups raw", "grams": 60 },
+      { "label": "1/2 cup", "grams": 15 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-broccoli",
+    "item_name": "Fresh Broccoli Florets",
+    "aliases": ["broccoli", "cruciferous", "vegetable", "green", "floret"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Low net carbs (4.0g/100g) with solid fiber; easy keto side vegetable.",
+    "per_100g": { "calories": 34, "total_carbs_g": 6.6, "dietary_fiber_g": 2.6, "total_sugars_g": 1.7, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 4.0, "protein_g": 2.8, "fat_g": 0.4 },
+    "portion_presets": [
+      { "label": "1/2 cup", "grams": 45 },
+      { "label": "1 cup", "grams": 91 },
+      { "label": "1/4 cup", "grams": 23 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-cauliflower",
+    "item_name": "Cauliflower / Cauliflower Rice",
+    "aliases": ["cauliflower", "rice", "vegetable", "white"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Classic low-carb staple (3.0g net carbs/100g) for rice and mash swaps.",
+    "per_100g": { "calories": 25, "total_carbs_g": 5.0, "dietary_fiber_g": 2.0, "total_sugars_g": 1.9, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 3.0, "protein_g": 1.9, "fat_g": 0.3 },
+    "portion_presets": [
+      { "label": "1/2 cup", "grams": 54 },
+      { "label": "1 cup", "grams": 107 },
+      { "label": "1/4 cup", "grams": 27 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-cucumber",
+    "item_name": "Fresh Cucumber",
+    "aliases": ["cucumber", "zucchini", "vegetable", "green"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Crisp hydrating veggie with ~3.1g net carbs per 100g (peeled is ~1.9g).",
+    "per_100g": { "calories": 15, "total_carbs_g": 3.6, "dietary_fiber_g": 0.5, "total_sugars_g": 1.7, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 3.1, "protein_g": 0.7, "fat_g": 0.1 },
+    "portion_presets": [
+      { "label": "1/2 cup sliced", "grams": 52 },
+      { "label": "1 cup sliced", "grams": 104 },
+      { "label": "1/4 cup", "grams": 26 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-strawberries",
+    "item_name": "Fresh / Frozen Strawberries",
+    "aliases": ["strawberry", "strawberries", "berry", "berries", "fruit", "red"],
+    "verdict": "moderate",
+    "verdict_reason": "Lower-sugar berry (~5.7g net carbs/100g); fits keto cleanly in 1/4 to 1/2 cup portions.",
+    "per_100g": { "calories": 32, "total_carbs_g": 7.7, "dietary_fiber_g": 2.0, "total_sugars_g": 4.9, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 5.7, "protein_g": 0.7, "fat_g": 0.3 },
+    "portion_presets": [
+      { "label": "1/4 cup", "grams": 38 },
+      { "label": "1/2 cup", "grams": 75 },
+      { "label": "1 cup", "grams": 150 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-raspberries",
+    "item_name": "Fresh / Frozen Raspberries",
+    "aliases": ["raspberry", "raspberries", "berry", "berries", "fruit"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Highest-fiber keto berry (5.4g net carbs/100g with 6.5g dietary fiber).",
+    "per_100g": { "calories": 52, "total_carbs_g": 11.9, "dietary_fiber_g": 6.5, "total_sugars_g": 4.4, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 5.4, "protein_g": 1.2, "fat_g": 0.7 },
+    "portion_presets": [
+      { "label": "1/4 cup", "grams": 31 },
+      { "label": "1/2 cup", "grams": 62 },
+      { "label": "1 cup", "grams": 123 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-blueberries",
+    "item_name": "Fresh / Frozen Blueberries",
+    "aliases": ["blueberry", "blueberries", "berry", "berries", "fruit"],
+    "verdict": "moderate",
+    "verdict_reason": "Higher in natural sugar than raspberries (12.1g net carbs/100g); keep to 1/4 cup servings.",
+    "per_100g": { "calories": 57, "total_carbs_g": 14.5, "dietary_fiber_g": 2.4, "total_sugars_g": 10.0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 12.1, "protein_g": 0.7, "fat_g": 0.3 },
+    "portion_presets": [
+      { "label": "1/4 cup", "grams": 37 },
+      { "label": "1/2 cup", "grams": 74 },
+      { "label": "1 tbsp", "grams": 9 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-greek-yogurt",
+    "item_name": "Plain Greek Yogurt 2%",
+    "aliases": ["yogurt", "greek yogurt", "dairy", "cream", "bowl", "milk"],
+    "verdict": "moderate",
+    "verdict_reason": "High protein with natural lactose carbs (3.9g net/100g); fits keto cleanly in 1/4–1/2 cup bowls.",
+    "per_100g": { "calories": 73, "total_carbs_g": 3.9, "dietary_fiber_g": 0, "total_sugars_g": 3.6, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 3.9, "protein_g": 10.0, "fat_g": 2.0 },
+    "portion_presets": [
+      { "label": "1/4 cup", "grams": 60 },
+      { "label": "1/2 cup", "grams": 120 },
+      { "label": "1 cup", "grams": 240 },
+      { "label": "1 tbsp", "grams": 15 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-heavy-cream",
+    "item_name": "Heavy Whipping Cream",
+    "aliases": ["cream", "whipping cream", "dairy", "milk", "coffee"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Rich dairy fat with ~2.8g net carbs/100g; negligible carbs per tablespoon.",
+    "per_100g": { "calories": 340, "total_carbs_g": 2.8, "dietary_fiber_g": 0, "total_sugars_g": 2.8, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 2.8, "protein_g": 2.1, "fat_g": 36.1 },
+    "portion_presets": [
+      { "label": "1 tbsp", "grams": 15 },
+      { "label": "2 tbsp", "grams": 30 },
+      { "label": "1/4 cup", "grams": 60 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-cheddar",
+    "item_name": "Cheddar Cheese",
+    "aliases": ["cheese", "cheddar", "dairy", "snack"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Virtually zero-carb keto staple (1.3g net carbs/100g) with high fat and protein.",
+    "per_100g": { "calories": 403, "total_carbs_g": 1.3, "dietary_fiber_g": 0, "total_sugars_g": 0.5, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 1.3, "protein_g": 24.9, "fat_g": 33.1 },
+    "portion_presets": [
+      { "label": "1 oz (28g)", "grams": 28 },
+      { "label": "1/4 cup shredded", "grams": 28 },
+      { "label": "1/2 cup shredded", "grams": 56 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-eggs",
+    "item_name": "Whole Chicken Eggs",
+    "aliases": ["egg", "eggs", "breakfast", "omelette", "boiled egg"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Complete keto protein & fat with under 0.4g net carbs per large egg.",
+    "per_100g": { "calories": 143, "total_carbs_g": 0.7, "dietary_fiber_g": 0, "total_sugars_g": 0.4, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 0.7, "protein_g": 12.6, "fat_g": 9.5 },
+    "portion_presets": [
+      { "label": "1 large egg (50g)", "grams": 50 },
+      { "label": "2 large eggs (100g)", "grams": 100 },
+      { "label": "3 large eggs (150g)", "grams": 150 }
+    ]
+  },
+  {
+    "id": "wf-almonds",
+    "item_name": "Raw / Roasted Almonds",
+    "aliases": ["almond", "almonds", "nut", "nuts", "snack", "seed"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "High fiber keeps net carbs at ~9.1g/100g (~2.6g per 1/4 cup).",
+    "per_100g": { "calories": 579, "total_carbs_g": 21.6, "dietary_fiber_g": 12.5, "total_sugars_g": 4.4, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 9.1, "protein_g": 21.2, "fat_g": 49.9 },
+    "portion_presets": [
+      { "label": "1/4 cup", "grams": 35 },
+      { "label": "1 oz (28g)", "grams": 28 },
+      { "label": "1 tbsp", "grams": 9 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-pecans",
+    "item_name": "Raw Pecans",
+    "aliases": ["pecan", "pecans", "walnut", "nut", "nuts"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "One of the lowest-carb nuts (4.3g net carbs/100g) and rich in healthy fats.",
+    "per_100g": { "calories": 691, "total_carbs_g": 13.9, "dietary_fiber_g": 9.6, "total_sugars_g": 4.0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 4.3, "protein_g": 9.2, "fat_g": 72.0 },
+    "portion_presets": [
+      { "label": "1/4 cup", "grams": 28 },
+      { "label": "1/2 cup", "grams": 55 },
+      { "label": "1 tbsp", "grams": 7 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-chia",
+    "item_name": "Chia Seeds",
+    "aliases": ["chia", "seed", "seeds", "granola"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Almost all carbohydrates are fiber (7.7g net carbs/100g; ~0.9g per tbsp).",
+    "per_100g": { "calories": 486, "total_carbs_g": 42.1, "dietary_fiber_g": 34.4, "total_sugars_g": 0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 7.7, "protein_g": 16.5, "fat_g": 30.7 },
+    "portion_presets": [
+      { "label": "1 tbsp", "grams": 12 },
+      { "label": "2 tbsp", "grams": 24 },
+      { "label": "1 tsp", "grams": 4 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-peanut-butter",
+    "item_name": "Natural Peanut Butter (Unsweetened)",
+    "aliases": ["peanut", "peanut butter", "nut butter", "spread"],
+    "verdict": "moderate",
+    "verdict_reason": "Moderate net carbs (12.0g/100g); great keto fat source at 1–2 tbsp portions.",
+    "per_100g": { "calories": 588, "total_carbs_g": 20.0, "dietary_fiber_g": 8.0, "total_sugars_g": 9.0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 12.0, "protein_g": 25.0, "fat_g": 50.0 },
+    "portion_presets": [
+      { "label": "1 tbsp", "grams": 16 },
+      { "label": "2 tbsp", "grams": 32 },
+      { "label": "1 tsp", "grams": 5 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-chicken",
+    "item_name": "Chicken Breast (Cooked, Plain)",
+    "aliases": ["chicken", "poultry", "meat", "turkey", "steak", "protein"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Zero-carb lean protein (0g net carbs/100g); pair with healthy fats.",
+    "per_100g": { "calories": 165, "total_carbs_g": 0, "dietary_fiber_g": 0, "total_sugars_g": 0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 0, "protein_g": 31.0, "fat_g": 3.6 },
+    "portion_presets": [
+      { "label": "1/2 cup diced", "grams": 70 },
+      { "label": "1 cup diced", "grams": 140 },
+      { "label": "4 oz (113g)", "grams": 113 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-salmon",
+    "item_name": "Atlantic Salmon Fillet",
+    "aliases": ["salmon", "fish", "seafood", "tuna", "fillet"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Zero-carb fatty fish rich in omega-3s and protein (0g net carbs/100g).",
+    "per_100g": { "calories": 208, "total_carbs_g": 0, "dietary_fiber_g": 0, "total_sugars_g": 0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 0, "protein_g": 20.4, "fat_g": 13.4 },
+    "portion_presets": [
+      { "label": "4 oz fillet (113g)", "grams": 113 },
+      { "label": "6 oz fillet (170g)", "grams": 170 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-beef",
+    "item_name": "Beef Steak / Ground Beef",
+    "aliases": ["beef", "steak", "meat", "burger", "pork", "bacon"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Zero-carb keto protein & fat (0g net carbs/100g).",
+    "per_100g": { "calories": 250, "total_carbs_g": 0, "dietary_fiber_g": 0, "total_sugars_g": 0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 0, "protein_g": 26.0, "fat_g": 16.0 },
+    "portion_presets": [
+      { "label": "4 oz (113g)", "grams": 113 },
+      { "label": "6 oz (170g)", "grams": 170 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-olive-oil",
+    "item_name": "Extra Virgin Olive Oil",
+    "aliases": ["oil", "olive oil", "dressing", "butter", "mct"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Pure monounsaturated fat with 0g carbs; ideal keto dressing and cooking fat.",
+    "per_100g": { "calories": 884, "total_carbs_g": 0, "dietary_fiber_g": 0, "total_sugars_g": 0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 0, "protein_g": 0, "fat_g": 100.0 },
+    "portion_presets": [
+      { "label": "1 tsp", "grams": 4.5 },
+      { "label": "1 tbsp", "grams": 13.5 },
+      { "label": "1/4 cup", "grams": 54 },
+      { "label": "100g", "grams": 100 }
+    ]
+  },
+  {
+    "id": "wf-keto-granola",
+    "item_name": "Keto Almond & Pecan Granola",
+    "aliases": ["granola", "cereal", "oat", "muesli", "snack", "breakfast"],
+    "verdict": "keto_friendly",
+    "verdict_reason": "Nut-and-seed granola sweetened with erythritol & monk fruit (5.0g net carbs/100g).",
+    "per_100g": { "calories": 510, "total_carbs_g": 28.0, "dietary_fiber_g": 11.0, "total_sugars_g": 2.0, "added_sugars_g": 0, "zero_impact_sugar_alcohols_g": 12.0, "partial_impact_sugar_alcohols_g": 0, "net_carbs_g": 5.0, "protein_g": 16.0, "fat_g": 42.0 },
+    "portion_presets": [
+      { "label": "1/4 cup", "grams": 30 },
+      { "label": "1/2 cup", "grams": 60 },
+      { "label": "1 tbsp", "grams": 8 },
+      { "label": "100g", "grams": 100 }
+    ]
+  }
+]

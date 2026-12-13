@@ -1,0 +1,6 @@
+{
+  "name": "IsItKeto",
+  "description": "Keto nutrition label scanner, net carb budget calculator, starred pantry, and meal bowl builder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

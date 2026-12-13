@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">IsItKeto</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_pantry">Pantry</string>
+    <string name="nav_builder">Bowl</string>
+    <string name="daily_net_carb_target_label">Daily Net Carb Target</string>
+    <string name="settings_title">Gemini &amp; Privacy Settings</string>
+    <string name="missing_api_key_title">Add Your Free Gemini API Key</string>
+    <string name="missing_api_key_body">Paste a free Google AI Studio Gemini API key in Settings to scan labels and whole foods with $0 developer or subscription cost. Using a Free Tier project with no billing account attached incurs $0 charges (subject to free-tier rate limits).</string>
+    <string name="scan_hero_title">Scan Labels or Whole Foods</string>
+    <string name="scan_hero_subtitle">Attach front, nutrition facts, and ingredients photos — or whole produce, nuts, and dairy. Photos are compressed and discarded immediately after analysis.</string>
+    <string name="scan_take_photo">Camera</string>
+    <string name="scan_pick_photos">Gallery</string>
+    <string name="scan_analyze_button">Analyze Item</string>
+    <string name="scan_analyzing_status">Analyzing nutrition &amp; sweeteners…</string>
+    <string name="scan_camera_permission_denied">Camera permission denied. You can still select photos from your gallery.</string>
+    <string name="pantry_empty_title">Your Pantry &amp; History is Empty</string>
+    <string name="pantry_empty_subtitle">Analyze a food on the Scan tab or load sample pantry staples to start building keto bowls.</string>
+    <string name="builder_empty_title">Build Your Keto Meal or Bowl</string>
+    <string name="builder_empty_subtitle">Pick 2 or more items from your Starred Pantry or Scan History to calculate combined net carbs and daily target impact.</string>
+    <string name="ai_disclosure_title">Before Your First AI Scan</string>
+    <string name="ai_disclosure_body">Your selected photo is compressed on-device and sent directly to Google\'s Gemini API using your configured API key solely to parse nutrition facts and ingredients. Images are discarded immediately after analysis and are never stored on-device.</string>
+    <string name="nutrition_disclaimer">Disclaimer: Nutrition estimates, net carb calculations, and keto verdicts are informational aids only. Always verify against actual product packaging or personal dietary guidance.</string>
+</resources>
