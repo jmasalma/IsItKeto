@@ -1,0 +1,223 @@
+name: Android CI & Release
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release Tag version (e.g. v1.0.6). Leave blank to auto-increment patch version.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build & Release Android App
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v5
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '9.3.1'
+
+    - name: Grant execute permission for gradlew if present
+      run: |
+        if [ -f "./gradlew" ]; then
+          chmod +x ./gradlew
+        fi
+
+    - name: Determine Release Tag
+      id: get_tag
+      run: |
+        if [[ "${{ github.ref }}" =~ ^refs/tags/ ]]; then
+          TAG="${{ github.ref_name }}"
+        elif [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.tag_name }}" ]]; then
+          TAG="${{ github.event.inputs.tag_name }}"
+        else
+          git fetch --tags --force
+          LATEST_TAG=$(git describe --tags --match "v[0-9]*" --abbrev=0 2>/dev/null || echo "v1.0.0")
+          echo "Latest tag found: $LATEST_TAG"
+
+          # Strip 'v' prefix and parse semver
+          CLEAN_LATEST="${LATEST_TAG#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CLEAN_LATEST"
+          MAJOR=${MAJOR:-1}
+          MINOR=${MINOR:-0}
+          PATCH=${PATCH:-0}
+
+          # Increment patch version (e.g., 1.0.5 -> 1.0.6)
+          NEW_PATCH=$((PATCH + 1))
+          TAG="v${MAJOR}.${MINOR}.${NEW_PATCH}"
+        fi
+
+        CLEAN_VERSION="${TAG#v}"
+        echo "tag=$TAG" >> $GITHUB_OUTPUT
+        echo "clean_version=$CLEAN_VERSION" >> $GITHUB_OUTPUT
+        echo "=========================================="
+        echo "Resolved Release Tag: $TAG"
+        echo "Clean Version Name:   $CLEAN_VERSION"
+        echo "=========================================="
+
+    - name: Prepare Keystore for Release Signing
+      run: |
+        B64_KEY="${SIGNING_KEYSTORE_BASE64:-$SIGNING_KEY}"
+        if [ -n "$B64_KEY" ]; then
+          echo "Decoding keystore from repository secret..."
+          echo "$B64_KEY" | base64 -d > my-upload-key.jks
+        elif [ -f "upload-keystore.base64" ]; then
+          echo "Decoding keystore from committed upload-keystore.base64..."
+          base64 -d upload-keystore.base64 > my-upload-key.jks
+        else
+          echo "Generating new keystore (fallback)..."
+          keytool -genkey -v -keystore my-upload-key.jks \
+            -storepass "${STORE_PASSWORD}" \
+            -alias "${KEY_ALIAS}" \
+            -keypass "${KEY_PASSWORD}" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=IsItKeto,O=IsItKeto,C=CA"
+        fi
+
+        # app/build.gradle.kts signingConfigs.release expects keyAlias = "upload".
+        # If the decoded keystore uses another alias (e.g. secrets.ALIAS), alias it to 'upload' on the runner copy.
+        if ! keytool -list -keystore my-upload-key.jks -storepass "${STORE_PASSWORD}" -alias upload >/dev/null 2>&1; then
+          SRC_ALIAS="${KEY_ALIAS}"
+          if [ -z "$SRC_ALIAS" ] || ! keytool -list -keystore my-upload-key.jks -storepass "${STORE_PASSWORD}" -alias "$SRC_ALIAS" >/dev/null 2>&1; then
+            SRC_ALIAS=$(keytool -list -keystore my-upload-key.jks -storepass "${STORE_PASSWORD}" 2>/dev/null | awk -F',' '/PrivateKeyEntry|SecretKeyEntry/{print $1; exit}')
+          fi
+          if [ -n "$SRC_ALIAS" ] && [ "$SRC_ALIAS" != "upload" ]; then
+            echo "Mapping keystore alias to 'upload' for Gradle release signing..."
+            keytool -changealias \
+              -keystore my-upload-key.jks \
+              -storepass "${STORE_PASSWORD}" \
+              -alias "$SRC_ALIAS" \
+              -destalias "upload" \
+              -keypass "${KEY_PASSWORD}"
+          fi
+        fi
+      env:
+        SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        KEY_ALIAS: ${{ secrets.ALIAS || 'upload' }}
+        STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || secrets.KEY_STORE_PASSWORD || 'android' }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'android' }}
+
+    - name: Build Release APK and AAB with Gradle
+      run: |
+        echo "Building Release version: ${{ steps.get_tag.outputs.clean_version }} (Build Code #${{ github.run_number }})"
+        if [ -f "./gradlew" ]; then
+          GRADLE_BIN="./gradlew"
+        else
+          GRADLE_BIN="gradle"
+        fi
+        "$GRADLE_BIN" assembleRelease bundleRelease \
+          -PappVersionName="${{ steps.get_tag.outputs.clean_version }}" \
+          -PappVersionCode="${{ github.run_number }}"
+      env:
+        APP_VERSION_NAME: ${{ steps.get_tag.outputs.clean_version }}
+        APP_VERSION_CODE: ${{ github.run_number }}
+        KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+        STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || secrets.KEY_STORE_PASSWORD || 'android' }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'android' }}
+
+    - name: Organize Release Artifacts & Play Console Release Notes
+      run: |
+        mkdir -p release-artifacts
+        cp app/build/outputs/apk/release/*.apk release-artifacts/IsItKeto.apk
+        cp app/build/outputs/bundle/release/*.aab release-artifacts/IsItKeto.aab
+
+        python3 - <<'PY' > release-artifacts/whatsnew-en-US.txt
+        import subprocess
+        try:
+            prev_tag = subprocess.check_output(
+                ["git", "describe", "--tags", "--match", "v[0-9]*", "--abbrev=0"],
+                stderr=subprocess.DEVNULL, text=True
+            ).strip()
+            log_range = f"{prev_tag}..HEAD"
+        except subprocess.CalledProcessError:
+            log_range = "-n 10"
+
+        cmd = ["git", "log"] + (log_range.split() if log_range.startswith("-n") else [log_range]) + ["--pretty=format:• %s"]
+        notes = subprocess.check_output(cmd, text=True).strip()
+        lines = [ln for ln in notes.splitlines() if ln.strip() and not ln.startswith("• Merge ")]
+        if not lines:
+            notes = subprocess.check_output(["git", "log", "-n", "10", "--pretty=format:• %s"], text=True).strip()
+            lines = [ln for ln in notes.splitlines() if ln.strip() and not ln.startswith("• Merge ")]
+        text = "\n".join(lines) if lines else "• Stability improvements and offline nutrition/ingredient updates."
+        if len(text) > 500:
+            text = text[:497].rstrip() + "..."
+        print(text, end="")
+        PY
+
+        {
+          echo "### IsItKeto Release Build"
+          echo "- **Application ID:** \`com.masalma.isitketo\`"
+          echo "- **Version Name:** \`${{ steps.get_tag.outputs.clean_version }}\`"
+          echo "- **Version Code:** \`${{ github.run_number }}\`"
+          echo ""
+          echo "### Play Console What's New (<= 500 chars)"
+          echo '```'
+          cat release-artifacts/whatsnew-en-US.txt
+          echo ""
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload APK Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: IsItKeto-APK
+        path: release-artifacts/IsItKeto.apk
+
+    - name: Upload AAB Bundle Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: IsItKeto-AAB
+        path: release-artifacts/IsItKeto.aab
+
+    - name: Upload Play Console Release Notes
+      uses: actions/upload-artifact@v4
+      with:
+        name: IsItKeto-ReleaseNotes
+        path: release-artifacts/whatsnew-en-US.txt
+
+    - name: Release Status Info
+      if: "!startsWith(github.ref, 'refs/tags/') && (github.event_name != 'workflow_dispatch' || github.event.inputs.tag_name == '')"
+      run: |
+        echo "=========================================================================="
+        echo "Build succeeded! Artifacts are ready in the Actions 'Artifacts' section."
+        echo "No GitHub Release was created for this commit push to '${{ github.ref_name }}'."
+        echo "To publish an official GitHub Release:"
+        echo "  1. Run this workflow manually from GitHub Actions UI (leave tag blank to auto-increment)"
+        echo "  2. OR push a Git tag: git tag v1.0.1 && git push origin v1.0.1"
+        echo "  3. OR draft a release at https://github.com/${{ github.repository }}/releases/new"
+        echo "=========================================================================="
+
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v2
+      if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+      with:
+        tag_name: ${{ steps.get_tag.outputs.tag }}
+        name: ${{ steps.get_tag.outputs.tag }}
+        files: |
+          release-artifacts/IsItKeto.apk
+          release-artifacts/IsItKeto.aab
+          release-artifacts/whatsnew-en-US.txt
+        generate_release_notes: true

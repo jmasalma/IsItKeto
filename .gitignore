@@ -17,3 +17,5 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+my-upload-key.jks
+release-artifacts/
