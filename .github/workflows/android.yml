@@ -78,22 +78,26 @@ jobs:
         echo "=========================================="
 
     - name: Prepare Keystore for Release Signing
+      id: signing_info
       run: |
         B64_KEY="${SIGNING_KEYSTORE_BASE64:-$SIGNING_KEY}"
         if [ -n "$B64_KEY" ]; then
           echo "Decoding keystore from repository secret..."
-          echo "$B64_KEY" | base64 -d > my-upload-key.jks
+          printf '%s' "$B64_KEY" | tr -d '[:space:]' | base64 -d > my-upload-key.jks
         elif [ -f "upload-keystore.base64" ]; then
           echo "Decoding keystore from committed upload-keystore.base64..."
-          base64 -d upload-keystore.base64 > my-upload-key.jks
-        else
-          echo "Generating new keystore (fallback)..."
+          tr -d '[:space:]' < upload-keystore.base64 | base64 -d > my-upload-key.jks
+        elif [ "${{ github.event_name }}" = "pull_request" ]; then
+          echo "Generating ephemeral keystore for PR verification build only..."
           keytool -genkey -v -keystore my-upload-key.jks \
             -storepass "${STORE_PASSWORD}" \
             -alias "${KEY_ALIAS}" \
             -keypass "${KEY_PASSWORD}" \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=IsItKeto,O=IsItKeto,C=CA"
+        else
+          echo "::error::Missing release signing keystore! Configure SIGNING_KEYSTORE_BASE64 (or SIGNING_KEY) plus STORE_PASSWORD, KEY_PASSWORD, and ALIAS in GitHub Repository Secrets so the AAB matches your Google Play Console upload key."
+          exit 1
         fi
 
         # app/build.gradle.kts signingConfigs.release expects keyAlias = "upload".
@@ -104,7 +108,7 @@ jobs:
             SRC_ALIAS=$(keytool -list -keystore my-upload-key.jks -storepass "${STORE_PASSWORD}" 2>/dev/null | awk -F',' '/PrivateKeyEntry|SecretKeyEntry/{print $1; exit}')
           fi
           if [ -n "$SRC_ALIAS" ] && [ "$SRC_ALIAS" != "upload" ]; then
-            echo "Mapping keystore alias to 'upload' for Gradle release signing..."
+            echo "Mapping keystore alias '$SRC_ALIAS' to 'upload' for Gradle release signing..."
             keytool -changealias \
               -keystore my-upload-key.jks \
               -storepass "${STORE_PASSWORD}" \
@@ -113,12 +117,16 @@ jobs:
               -keypass "${KEY_PASSWORD}"
           fi
         fi
+
+        CERT_SHA1=$(keytool -list -v -keystore my-upload-key.jks -storepass "${STORE_PASSWORD}" -alias upload | awk -F'SHA1: ' '/SHA1:/{print $2; exit}' | tr -d '[:space:]')
+        echo "Signing Certificate SHA1: $CERT_SHA1"
+        echo "sha1=$CERT_SHA1" >> "$GITHUB_OUTPUT"
       env:
         SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-        KEY_ALIAS: ${{ secrets.ALIAS || 'upload' }}
+        KEY_ALIAS: ${{ secrets.ALIAS || secrets.KEY_ALIAS || 'upload' }}
         STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || secrets.KEY_STORE_PASSWORD || 'android' }}
-        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'android' }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.STORE_PASSWORD || secrets.KEY_STORE_PASSWORD || 'android' }}
 
     - name: Build Release APK and AAB with Gradle
       run: |
@@ -136,7 +144,7 @@ jobs:
         APP_VERSION_CODE: ${{ github.run_number }}
         KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
         STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || secrets.KEY_STORE_PASSWORD || 'android' }}
-        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'android' }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.STORE_PASSWORD || secrets.KEY_STORE_PASSWORD || 'android' }}
 
     - name: Organize Release Artifacts & Play Console Release Notes
       run: |
@@ -172,6 +180,7 @@ jobs:
           echo "- **Application ID:** \`com.masalma.isitketo\`"
           echo "- **Version Name:** \`${{ steps.get_tag.outputs.clean_version }}\`"
           echo "- **Version Code:** \`${{ github.run_number }}\`"
+          echo "- **Signing SHA1:** \`${{ steps.signing_info.outputs.sha1 }}\`"
           echo ""
           echo "### Play Console What's New (<= 500 chars)"
           echo '```'
