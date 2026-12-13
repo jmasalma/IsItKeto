@@ -27,13 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.outlined.Kitchen
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -71,6 +67,7 @@ import com.example.model.SourceType
 import com.example.model.formatOneDecimal
 import com.example.ui.PantryFilter
 import com.example.ui.components.InteractiveResultCard
+import com.example.ui.components.KetoIcons
 import com.example.ui.theme.LocalKetoColors
 import com.example.ui.theme.MonoMetricSmall
 import kotlinx.coroutines.launch
@@ -231,7 +228,7 @@ fun PantryScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Kitchen,
+                                imageVector = KetoIcons.KitchenOutlined(),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(44.dp)
@@ -325,7 +322,7 @@ fun PantryScreen(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(KetoIcons.Download(), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Export File")
                         }
@@ -336,7 +333,7 @@ fun PantryScreen(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Filled.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(KetoIcons.Upload(), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Import File")
                         }
@@ -445,7 +442,7 @@ private fun PantryItemCard(
                         .testTag("pantry_star_${item.id}")
                 ) {
                     Icon(
-                        imageVector = if (item.isStarred) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                        imageVector = if (item.isStarred) Icons.Filled.Star else KetoIcons.StarBorder(),
                         contentDescription = if (item.isStarred) "Unstar" else "Star to Pantry",
                         tint = if (item.isStarred) ketoColors.starGold else MaterialTheme.colorScheme.onSurfaceVariant
                     )

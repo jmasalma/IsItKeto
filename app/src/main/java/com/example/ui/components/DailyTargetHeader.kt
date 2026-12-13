@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
@@ -82,7 +81,7 @@ fun DailyTargetHeader(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Eco,
+                            imageVector = KetoIcons.Eco(),
                             contentDescription = "IsItKeto logo",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)

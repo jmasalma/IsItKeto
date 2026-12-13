@@ -24,10 +24,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,6 +64,7 @@ import com.example.model.FoodItem
 import com.example.model.PortionPreset
 import com.example.model.SavedBowl
 import com.example.model.formatOneDecimal
+import com.example.ui.components.KetoIcons
 import com.example.ui.theme.LocalKetoColors
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
@@ -255,7 +254,7 @@ fun MealBuilderScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Restaurant,
+                                imageVector = KetoIcons.Restaurant(),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(40.dp)
@@ -316,7 +315,7 @@ fun MealBuilderScreen(
                                 .weight(1f)
                                 .testTag("save_bowl_button")
                         ) {
-                            Icon(Icons.Filled.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(KetoIcons.BookmarkAdd(), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Save Combo")
                         }

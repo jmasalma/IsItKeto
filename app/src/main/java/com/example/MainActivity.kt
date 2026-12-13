@@ -9,13 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Kitchen
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.Kitchen
-import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -44,6 +37,7 @@ import com.example.data.preferences.ScanEngineMode
 import com.example.ui.AppTab
 import com.example.ui.IsItKetoViewModel
 import com.example.ui.components.DailyTargetHeader
+import com.example.ui.components.KetoIcons
 import com.example.ui.components.SettingsDialog
 import com.example.ui.screens.MealBuilderScreen
 import com.example.ui.screens.PantryScreen
@@ -127,7 +121,7 @@ fun IsItKetoApp(
                     onClick = { viewModel.selectTab(AppTab.SCAN) },
                     icon = {
                         Icon(
-                            imageVector = if (activeTab == AppTab.SCAN) Icons.Filled.CameraAlt else Icons.Outlined.CameraAlt,
+                            imageVector = if (activeTab == AppTab.SCAN) KetoIcons.CameraFilled() else KetoIcons.CameraOutlined(),
                             contentDescription = stringResource(R.string.nav_scan)
                         )
                     },
@@ -139,7 +133,7 @@ fun IsItKetoApp(
                     onClick = { viewModel.selectTab(AppTab.PANTRY) },
                     icon = {
                         Icon(
-                            imageVector = if (activeTab == AppTab.PANTRY) Icons.Filled.Kitchen else Icons.Outlined.Kitchen,
+                            imageVector = if (activeTab == AppTab.PANTRY) KetoIcons.KitchenFilled() else KetoIcons.KitchenOutlined(),
                             contentDescription = stringResource(R.string.nav_pantry)
                         )
                     },
@@ -160,7 +154,7 @@ fun IsItKetoApp(
                             }
                         ) {
                             Icon(
-                                imageVector = if (activeTab == AppTab.BUILDER) Icons.Filled.Restaurant else Icons.Outlined.Restaurant,
+                                imageVector = KetoIcons.Restaurant(),
                                 contentDescription = stringResource(R.string.nav_builder)
                             )
                         }

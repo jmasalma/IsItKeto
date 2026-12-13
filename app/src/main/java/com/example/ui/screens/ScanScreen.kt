@@ -32,15 +32,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Eco
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +71,7 @@ import com.example.data.preferences.ScanEngineMode
 import com.example.model.FoodItem
 import com.example.ui.ScanUiState
 import com.example.ui.components.InteractiveResultCard
+import com.example.ui.components.KetoIcons
 import com.example.ui.theme.LocalKetoColors
 import java.io.File
 
@@ -179,7 +173,7 @@ fun ScanScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Key,
+                                        imageVector = KetoIcons.Key(),
                                         contentDescription = null,
                                         tint = ketoColors.moderateFg,
                                         modifier = Modifier.size(20.dp)
@@ -238,7 +232,7 @@ fun ScanScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (usesCloudGemini) Icons.Filled.AutoAwesome else Icons.Filled.PhoneAndroid,
+                                        imageVector = if (usesCloudGemini) KetoIcons.AutoAwesome() else KetoIcons.PhoneAndroid(),
                                         contentDescription = null,
                                         tint = if (usesCloudGemini) MaterialTheme.colorScheme.primary else ketoColors.ketoFg,
                                         modifier = Modifier.size(15.dp)
@@ -321,7 +315,7 @@ fun ScanScreen(
                                             .testTag("camera_capture_button")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.CameraAlt,
+                                            imageVector = KetoIcons.CameraFilled(),
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -343,7 +337,7 @@ fun ScanScreen(
                                             .testTag("gallery_picker_button")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.PhotoLibrary,
+                                            imageVector = KetoIcons.PhotoLibrary(),
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -439,7 +433,7 @@ fun ScanScreen(
                                         Text(stringResource(R.string.scan_analyzing_status))
                                     } else {
                                         Icon(
-                                            imageVector = if (usesCloudGemini) Icons.Filled.AutoAwesome else Icons.Filled.PhoneAndroid,
+                                            imageVector = if (usesCloudGemini) KetoIcons.AutoAwesome() else KetoIcons.PhoneAndroid(),
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -475,7 +469,7 @@ fun ScanScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Eco,
+                                    imageVector = KetoIcons.Eco(),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
@@ -613,7 +607,7 @@ fun ScanScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.SwapHoriz,
+                                        imageVector = KetoIcons.SwapHoriz(),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)

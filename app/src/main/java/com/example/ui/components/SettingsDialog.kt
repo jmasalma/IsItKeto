@@ -15,11 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -76,7 +72,7 @@ fun SettingsDialog(
             bg = ketoColors.ketoBg,
             border = ketoColors.ketoBorder,
             fg = ketoColors.ketoFg,
-            icon = Icons.Filled.PhoneAndroid
+            icon = KetoIcons.PhoneAndroid()
         )
         apiKeyStatus is ApiKeyStatus.UserKey -> SettingsStatusStyle(
             label = "Enhanced AI Active: Encrypted BYOK Key",
@@ -97,7 +93,7 @@ fun SettingsDialog(
             bg = ketoColors.ketoBg,
             border = ketoColors.ketoBorder,
             fg = ketoColors.ketoFg,
-            icon = Icons.Filled.PhoneAndroid
+            icon = KetoIcons.PhoneAndroid()
         )
         else -> SettingsStatusStyle(
             label = "Enhanced AI Selected — Add Key Below",
@@ -116,7 +112,7 @@ fun SettingsDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Key,
+                    imageVector = KetoIcons.Key(),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -217,7 +213,7 @@ fun SettingsDialog(
                     trailingIcon = {
                         IconButton(onClick = { showKey = !showKey }) {
                             Icon(
-                                imageVector = if (showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                imageVector = if (showKey) KetoIcons.VisibilityOff() else KetoIcons.Visibility(),
                                 contentDescription = if (showKey) "Hide key" else "Show key"
                             )
                         }

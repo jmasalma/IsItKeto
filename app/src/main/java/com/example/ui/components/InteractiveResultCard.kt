@@ -21,14 +21,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -234,7 +231,7 @@ fun InteractiveResultCard(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (engineIsAi) Icons.Filled.AutoAwesome else Icons.Filled.PhoneAndroid,
+                                        imageVector = if (engineIsAi) KetoIcons.AutoAwesome() else KetoIcons.PhoneAndroid(),
                                         contentDescription = null,
                                         tint = if (engineIsAi) MaterialTheme.colorScheme.primary else ketoColors.ketoFg,
                                         modifier = Modifier.size(12.dp)
@@ -278,7 +275,7 @@ fun InteractiveResultCard(
                                 .testTag("result_star_button")
                         ) {
                             Icon(
-                                imageVector = if (item.isStarred) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                imageVector = if (item.isStarred) Icons.Filled.Star else KetoIcons.StarBorder(),
                                 contentDescription = if (item.isStarred) "Remove from Starred Pantry" else "Star to Pantry",
                                 tint = if (item.isStarred) ketoColors.starGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(28.dp)
