@@ -41,10 +41,13 @@ class MlKitOnDeviceVisionService(
         val recognizedTexts = mutableListOf<String>()
         val recognizedLabels = mutableListOf<String>()
 
-        val textClient = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        val labelClient = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+        var textClient: com.google.mlkit.vision.text.TextRecognizer? = null
+        var labelClient: com.google.mlkit.vision.label.ImageLabeler? = null
 
         try {
+            textClient = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            labelClient = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+
             compressedJpegs.forEach { jpegBytes ->
                 val bitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
                 if (bitmap != null) {
@@ -71,8 +74,8 @@ class MlKitOnDeviceVisionService(
         } catch (e: Exception) {
             Log.w(TAG, "On-device ML Kit processing encountered an issue; falling back to catalog/note.", e)
         } finally {
-            runCatching { textClient.close() }
-            runCatching { labelClient.close() }
+            runCatching { textClient?.close() }
+            runCatching { labelClient?.close() }
         }
 
         val combinedOcr = recognizedTexts.joinToString("\n")

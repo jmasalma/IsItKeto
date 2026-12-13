@@ -209,10 +209,10 @@ fun ScanScreen(
                             }
                         }
                     } else {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
@@ -222,6 +222,7 @@ fun ScanScreen(
                                     if (usesCloudGemini) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else ketoColors.ketoBorder
                                 ),
                                 modifier = Modifier
+                                    .align(Alignment.CenterVertically)
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable { onOpenSettings() }
                                     .testTag("scan_engine_status_pill")
@@ -252,9 +253,16 @@ fun ScanScreen(
                             if (!usesCloudGemini) {
                                 TextButton(
                                     onClick = onOpenSettings,
-                                    modifier = Modifier.testTag("optional_gemini_key_button")
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.CenterVertically)
+                                        .testTag("optional_gemini_key_button")
                                 ) {
-                                    Text("Optional Gemini Key")
+                                    Text(
+                                        text = "Optional Gemini Key",
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
                         }

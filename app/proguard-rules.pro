@@ -6,3 +6,14 @@
 
 # Keep Room entities & DAO classes
 -keep class com.example.data.local.** { *; }
+
+# Keep ML Kit & Firebase ComponentRegistrar constructors and methods under R8 full mode
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    <init>();
+    java.util.List getComponents();
+}
+-keep class * implements com.google.android.datatransport.runtime.backends.BackendFactory {
+    <init>();
+}
+-keep class com.google.android.gms.dynamite.descriptors.com.google.mlkit.** { *; }
+
