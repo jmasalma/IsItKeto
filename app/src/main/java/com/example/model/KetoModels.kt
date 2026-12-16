@@ -105,7 +105,19 @@ data class ScaledMacros(
 data class PortionPreset(
     val label: String,
     val grams: Double
-)
+) {
+    fun displayLabel(): String {
+        val gramsText = "${grams.formatOneDecimal()}g"
+        val normalized = label.trim()
+        if (normalized.equals(gramsText, ignoreCase = true) ||
+            normalized.equals("${grams.toInt()}g", ignoreCase = true) ||
+            Regex("""\(\s*\d+(?:\.\d+)?\s*g\s*\)$""", RegexOption.IGNORE_CASE).containsMatchIn(normalized)
+        ) {
+            return normalized
+        }
+        return "$normalized ($gramsText)"
+    }
+}
 
 data class SweetenerFinding(
     val name: String,
@@ -122,8 +134,23 @@ data class IngredientsAudit(
     val sweetenersDetected: List<SweetenerFinding> = emptyList(),
     val redFlags: List<RedFlagFinding> = emptyList(),
     val analysisSourceName: String? = null,
-    val ocrNeedsReviewNote: String? = null
+    val ocrNeedsReviewNote: String? = null,
+    val servingSizeGrams: Double? = null,
+    val servingSizeLabel: String? = null,
+    val isNormalizedTo100g: Boolean = true,
+    val ocrConfidenceSummary: String? = null,
+    val missingCoreFields: List<String> = emptyList()
 )
+
+fun computeKetoVerdict(
+    netCarbsPer100g: Double,
+    redFlags: List<RedFlagFinding>
+): KetoVerdict = when {
+    redFlags.isNotEmpty() && netCarbsPer100g > 15.0 -> KetoVerdict.NOT_KETO
+    netCarbsPer100g <= 6.0 && redFlags.isEmpty() -> KetoVerdict.KETO_FRIENDLY
+    netCarbsPer100g <= 18.0 -> KetoVerdict.MODERATE
+    else -> KetoVerdict.NOT_KETO
+}
 
 data class FoodItem(
     val id: String = UUID.randomUUID().toString(),
@@ -173,6 +200,7 @@ data class IsItKetoBackup(
 )
 
 fun Double.formatOneDecimal(): String {
+    if (!isFinite()) return "0"
     val rounded = (this * 10.0).roundToInt() / 10.0
     return if (rounded % 1.0 == 0.0) {
         rounded.toInt().toString()

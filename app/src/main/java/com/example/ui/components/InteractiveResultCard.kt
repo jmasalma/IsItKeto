@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,8 +56,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.ondevice.NutritionLabelOcrParser
 import com.example.model.AnalysisSource
 import com.example.model.FoodItem
 import com.example.model.KetoVerdict
@@ -64,11 +68,13 @@ import com.example.model.Per100gMacros
 import com.example.model.PortionPreset
 import com.example.model.SourceType
 import com.example.model.SweetenerCategory
+import com.example.model.computeKetoVerdict
 import com.example.model.formatOneDecimal
 import com.example.ui.theme.LocalKetoColors
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.theme.MonoMetricSmall
+import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,6 +90,18 @@ fun InteractiveResultCard(
     modifier: Modifier = Modifier
 ) {
     val ketoColors = LocalKetoColors.current
+    val isUnscaled = !item.ingredientsAudit.isNormalizedTo100g
+    val missingFields = remember(item.ingredientsAudit.missingCoreFields) {
+        item.ingredientsAudit.missingCoreFields.toSet()
+    }
+    val isPackaged = item.sourceType == SourceType.PACKAGED_LABEL
+    val carbsMissing = isPackaged && "Total Carbs" in missingFields
+    val fiberMissing = isPackaged && "Dietary Fiber" in missingFields
+    val sugarsMissing = isPackaged && "Total Sugars" in missingFields
+    val caloriesMissing = isPackaged && "Calories" in missingFields
+    val fatMissing = isPackaged && "Fat" in missingFields
+    val proteinMissing = isPackaged && "Protein" in missingFields
+    val isIncompleteRead = isPackaged && (missingFields.isNotEmpty() || isUnscaled)
     val scaled = remember(item, selectedGrams) { item.per100g.scale(selectedGrams) }
     val pctOfTarget = scaled.percentOfTarget(dailyTargetG)
     var showAdjustDialog by remember(item.id) { mutableStateOf(false) }
@@ -94,22 +112,29 @@ fun InteractiveResultCard(
         )
     }
 
-    val (verdictTitle, verdictBg, verdictBorder, verdictFg, verdictIcon) = when (item.verdict) {
-        KetoVerdict.KETO_FRIENDLY -> Tuple5(
+    val (verdictTitle, verdictBg, verdictBorder, verdictFg, verdictIcon) = when {
+        item.verdict == KetoVerdict.MODERATE && isIncompleteRead -> Tuple5(
+            if (isUnscaled && !carbsMissing) "Needs Review — Unscaled Label" else "Needs Review — Incomplete Read",
+            ketoColors.moderateBg,
+            ketoColors.moderateBorder,
+            ketoColors.moderateFg,
+            Icons.Filled.Warning
+        )
+        item.verdict == KetoVerdict.KETO_FRIENDLY -> Tuple5(
             "Keto Friendly",
             ketoColors.ketoBg,
             ketoColors.ketoBorder,
             ketoColors.ketoFg,
             Icons.Filled.CheckCircle
         )
-        KetoVerdict.MODERATE -> Tuple5(
+        item.verdict == KetoVerdict.MODERATE -> Tuple5(
             "Moderate — Watch Portion",
             ketoColors.moderateBg,
             ketoColors.moderateBorder,
             ketoColors.moderateFg,
             Icons.Filled.Warning
         )
-        KetoVerdict.NOT_KETO -> Tuple5(
+        else -> Tuple5(
             "Not Keto",
             ketoColors.notKetoBg,
             ketoColors.notKetoBorder,
@@ -119,6 +144,7 @@ fun InteractiveResultCard(
     }
 
     val gaugeColor = when {
+        carbsMissing -> ketoColors.moderateFg
         pctOfTarget < 35.0 -> ketoColors.ketoFg
         pctOfTarget <= 75.0 -> ketoColors.moderateFg
         else -> ketoColors.notKetoFg
@@ -166,9 +192,14 @@ fun InteractiveResultCard(
                     if (onUpdateItem != null) {
                         TextButton(
                             onClick = { showAdjustDialog = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier.testTag("ocr_banner_adjust_button")
                         ) {
-                            Text("Adjust")
+                            Text(
+                                text = "Adjust",
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
@@ -193,18 +224,22 @@ fun InteractiveResultCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            val needsReview = !ocrReviewNote.isNullOrBlank() || !item.ingredientsAudit.isNormalizedTo100g
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant
+                                color = if (needsReview) ketoColors.moderateBg else MaterialTheme.colorScheme.surfaceVariant,
+                                border = if (needsReview) BorderStroke(1.dp, ketoColors.moderateBorder) else null
                             ) {
                                 Text(
-                                    text = if (item.sourceType == SourceType.PACKAGED_LABEL) {
-                                        "Label Verified"
-                                    } else {
-                                        "Whole Food Estimate"
+                                    text = when {
+                                        item.sourceType != SourceType.PACKAGED_LABEL -> "Whole Food Estimate"
+                                        needsReview -> "Label · Needs Review"
+                                        else -> "Label Verified"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (needsReview) ketoColors.moderateFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
@@ -239,10 +274,22 @@ fun InteractiveResultCard(
                                     Text(
                                         text = engineLabel,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (engineIsAi) MaterialTheme.colorScheme.primary else ketoColors.ketoFg
+                                        color = if (engineIsAi) MaterialTheme.colorScheme.primary else ketoColors.ketoFg,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
+                        }
+                        val confidenceSummary = item.ingredientsAudit.ocrConfidenceSummary
+                        if (!confidenceSummary.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = confidenceSummary,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("result_ocr_confidence_summary")
+                            )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -330,42 +377,82 @@ fun InteractiveResultCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (isUnscaled) {
+                                    "Net Carbs (unscaled)"
+                                } else {
+                                    "Net Carbs (${selectedGrams.formatOneDecimal()}g)"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .padding(end = 8.dp)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = gaugeColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, gaugeColor.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("result_target_percent_badge")
+                            ) {
+                                Text(
+                                    text = if (carbsMissing) {
+                                        "Carbs not read"
+                                    } else {
+                                        "${pctOfTarget.formatOneDecimal()}% of ${dailyTargetG}g target"
+                                    },
+                                    style = MonoMetricSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = gaugeColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column {
-                                Text(
-                                    text = "Net Carbs (${selectedGrams.formatOneDecimal()}g portion)",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "${scaled.netCarbsG.formatOneDecimal()}g",
-                                    style = MonoMetricLarge,
-                                    color = gaugeColor,
-                                    modifier = Modifier.testTag("result_net_carbs_value")
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = "${pctOfTarget.formatOneDecimal()}% of ${dailyTargetG}g target",
-                                    style = MonoMetricMedium,
-                                    color = gaugeColor
-                                )
-                                Text(
-                                    text = "${scaled.calories.formatOneDecimal()} kcal • ${scaled.fatG.formatOneDecimal()}g F • ${scaled.proteinG.formatOneDecimal()}g P",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = if (carbsMissing) "—" else "${scaled.netCarbsG.formatOneDecimal()}g",
+                                style = MonoMetricLarge,
+                                color = gaugeColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag("result_net_carbs_value")
+                            )
+                            val calLabel = if (caloriesMissing) "?" else scaled.calories.formatOneDecimal()
+                            val fatLabel = if (fatMissing) "?" else "${scaled.fatG.formatOneDecimal()}g"
+                            val protLabel = if (proteinMissing) "?" else "${scaled.proteinG.formatOneDecimal()}g"
+                            Text(
+                                text = "$calLabel kcal • $fatLabel F • $protLabel P",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.End,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(bottom = 3.dp)
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
 
                         LinearProgressIndicator(
-                            progress = { (pctOfTarget / 100.0).toFloat().coerceIn(0f, 1f) },
+                            progress = { if (carbsMissing) 0f else (pctOfTarget / 100.0).toFloat().coerceIn(0f, 1f) },
                             color = gaugeColor,
                             trackColor = MaterialTheme.colorScheme.outlineVariant,
                             strokeCap = StrokeCap.Round,
@@ -379,16 +466,61 @@ fun InteractiveResultCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Portion Selector (Metric + Cups/Spoons + Custom g)
-                Text(
-                    text = "Portion Size",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                // Portion Selector (Label Serving + Cups/Grams + Custom g)
+                val servingGramsMeta = item.ingredientsAudit.servingSizeGrams?.takeIf { it > 0.0 }
+                val servingLabelMeta = item.ingredientsAudit.servingSizeLabel?.trim()?.takeIf { it.isNotEmpty() }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Portion Size",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .padding(end = 8.dp)
+                    )
+                    if (servingGramsMeta != null && item.sourceType == SourceType.PACKAGED_LABEL) {
+                        val indicatorText = when {
+                            servingLabelMeta != null && !servingLabelMeta.equals("${servingGramsMeta.formatOneDecimal()}g", ignoreCase = true) ->
+                                "Label: $servingLabelMeta (${servingGramsMeta.formatOneDecimal()}g)"
+                            else -> "Label: ${servingGramsMeta.formatOneDecimal()}g"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .testTag("result_label_serving_indicator")
+                        ) {
+                            Text(
+                                text = indicatorText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
 
-                val presets = item.portionPresets.ifEmpty {
-                    listOf(PortionPreset("100g", 100.0))
+                val presets = remember(item.id, item.portionPresets, servingGramsMeta) {
+                    val base = item.portionPresets.ifEmpty {
+                        listOf(PortionPreset("100g", 100.0))
+                    }.toMutableList()
+                    if (servingGramsMeta != null &&
+                        item.sourceType == SourceType.PACKAGED_LABEL &&
+                        abs(servingGramsMeta - 100.0) > 0.5 &&
+                        base.none { "serving" in it.label.lowercase() || abs(it.grams - servingGramsMeta) < 0.5 }
+                    ) {
+                        val title = if (servingLabelMeta != null) "1 serving · $servingLabelMeta" else "1 serving"
+                        base.add(0, PortionPreset(title, servingGramsMeta))
+                    }
+                    base
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -396,7 +528,7 @@ fun InteractiveResultCard(
                 ) {
                     presets.forEach { preset ->
                         val isSelected = selectedPortionLabel == preset.label &&
-                            kotlin.math.abs(selectedGrams - preset.grams) < 0.05
+                            abs(selectedGrams - preset.grams) < 0.05
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = if (isSelected) {
@@ -418,13 +550,15 @@ fun InteractiveResultCard(
                                 .testTag("portion_pill_${preset.label}")
                         ) {
                             Text(
-                                text = "${preset.label} (${preset.grams.formatOneDecimal()}g)",
+                                text = preset.displayLabel(),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
@@ -448,7 +582,13 @@ fun InteractiveResultCard(
                                 onSelectPortion("Custom", parsed)
                             }
                         },
-                        label = { Text("Custom grams (g)") },
+                        label = {
+                            Text(
+                                text = "Custom (g)",
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
                         placeholder = { Text(selectedGrams.formatOneDecimal()) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -459,6 +599,7 @@ fun InteractiveResultCard(
 
                     Button(
                         onClick = onAddToBowl,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondary
                         ),
@@ -472,7 +613,11 @@ fun InteractiveResultCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add to Bowl")
+                        Text(
+                            text = "Add to Bowl",
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
@@ -492,38 +637,60 @@ fun InteractiveResultCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "Carbohydrate Breakdown",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Carbohydrate Breakdown",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isUnscaled) {
+                                "Unscaled label values"
+                            } else {
+                                "For ${selectedGrams.formatOneDecimal()}g selected"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (onUpdateItem != null) {
                         TextButton(
                             onClick = { showAdjustDialog = true },
-                            modifier = Modifier.testTag("carb_card_adjust_button")
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("carb_card_adjust_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Edit,
                                 contentDescription = null,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Adjust Values")
+                            Text(
+                                text = "Adjust",
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
 
                 CarbRow(
                     label = "Total Carbohydrates",
-                    value = "${scaled.totalCarbsG.formatOneDecimal()}g",
-                    isBold = true
+                    value = if (carbsMissing) "Not read" else "${scaled.totalCarbsG.formatOneDecimal()}g",
+                    isBold = true,
+                    accentColor = if (carbsMissing) ketoColors.moderateFg else null
                 )
                 CarbRow(
                     label = "Dietary Fiber (100% subtracted)",
-                    value = "−${scaled.dietaryFiberG.formatOneDecimal()}g",
-                    accentColor = ketoColors.ketoFg
+                    value = if (fiberMissing) "Not read" else "−${scaled.dietaryFiberG.formatOneDecimal()}g",
+                    accentColor = if (fiberMissing) ketoColors.moderateFg else ketoColors.ketoFg
                 )
                 CarbRow(
                     label = if (scaled.addedSugarsG > 0.0) {
@@ -531,8 +698,12 @@ fun InteractiveResultCard(
                     } else {
                         "Total Sugars"
                     },
-                    value = "${scaled.totalSugarsG.formatOneDecimal()}g",
-                    accentColor = if (scaled.addedSugarsG > 0.0) ketoColors.notKetoFg else null
+                    value = if (sugarsMissing) "Not read" else "${scaled.totalSugarsG.formatOneDecimal()}g",
+                    accentColor = when {
+                        sugarsMissing -> ketoColors.moderateFg
+                        scaled.addedSugarsG > 0.0 -> ketoColors.notKetoFg
+                        else -> null
+                    }
                 )
                 if (scaled.zeroImpactSugarAlcoholsG > 0.0) {
                     CarbRow(
@@ -569,7 +740,7 @@ fun InteractiveResultCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${scaled.netCarbsG.formatOneDecimal()}g",
+                        text = if (carbsMissing) "Not read" else "${scaled.netCarbsG.formatOneDecimal()}g",
                         style = MonoMetricMedium,
                         color = gaugeColor
                     )
@@ -687,18 +858,64 @@ private fun AdjustNutritionValuesDialog(
     onDismiss: () -> Unit,
     onSave: (FoodItem) -> Unit
 ) {
+    val audit = item.ingredientsAudit
+    val initialServingGrams = audit.servingSizeGrams?.takeIf { it > 0.0 }
+        ?: item.portionPresets.firstOrNull { "serving" in it.label.lowercase() }?.grams?.takeIf { it > 0.0 }
+    val startPerServing = item.sourceType == SourceType.PACKAGED_LABEL &&
+        (!audit.isNormalizedTo100g || (initialServingGrams != null && abs(initialServingGrams - 100.0) > 0.01))
+
+    val initialFactor = if (startPerServing && audit.isNormalizedTo100g && initialServingGrams != null) {
+        initialServingGrams / 100.0
+    } else {
+        1.0
+    }
+
+    var editPerServing by remember(item.id) { mutableStateOf(startPerServing) }
+    var servingGramsInput by remember(item.id) {
+        mutableStateOf(
+            if (initialServingGrams != null && abs(initialServingGrams - 100.0) > 0.01) {
+                initialServingGrams.formatOneDecimal()
+            } else {
+                ""
+            }
+        )
+    }
+    var servingWeightError by remember(item.id) { mutableStateOf(false) }
+
+    val originallyMissing = remember(item.id) { audit.missingCoreFields.toSet() }
+    fun initialField(fieldKey: String, value: Double): String =
+        if (fieldKey in originallyMissing) "" else (value * initialFactor).formatOneDecimal()
+
     var nameInput by remember(item.id) { mutableStateOf(item.itemName) }
-    var caloriesInput by remember(item.id) { mutableStateOf(item.per100g.calories.formatOneDecimal()) }
-    var carbsInput by remember(item.id) { mutableStateOf(item.per100g.totalCarbsG.formatOneDecimal()) }
-    var fiberInput by remember(item.id) { mutableStateOf(item.per100g.dietaryFiberG.formatOneDecimal()) }
-    var zeroAlcInput by remember(item.id) { mutableStateOf(item.per100g.zeroImpactSugarAlcoholsG.formatOneDecimal()) }
-    var partialAlcInput by remember(item.id) { mutableStateOf(item.per100g.partialImpactSugarAlcoholsG.formatOneDecimal()) }
-    var proteinInput by remember(item.id) { mutableStateOf(item.per100g.proteinG.formatOneDecimal()) }
-    var fatInput by remember(item.id) { mutableStateOf(item.per100g.fatG.formatOneDecimal()) }
+    var caloriesInput by remember(item.id) { mutableStateOf(initialField("Calories", item.per100g.calories)) }
+    var carbsInput by remember(item.id) { mutableStateOf(initialField("Total Carbs", item.per100g.totalCarbsG)) }
+    var fiberInput by remember(item.id) { mutableStateOf(initialField("Dietary Fiber", item.per100g.dietaryFiberG)) }
+    var sugarsInput by remember(item.id) { mutableStateOf(initialField("Total Sugars", item.per100g.totalSugarsG)) }
+    var zeroAlcInput by remember(item.id) { mutableStateOf((item.per100g.zeroImpactSugarAlcoholsG * initialFactor).formatOneDecimal()) }
+    var partialAlcInput by remember(item.id) { mutableStateOf((item.per100g.partialImpactSugarAlcoholsG * initialFactor).formatOneDecimal()) }
+    var proteinInput by remember(item.id) { mutableStateOf(initialField("Protein", item.per100g.proteinG)) }
+    var fatInput by remember(item.id) { mutableStateOf(initialField("Fat", item.per100g.fatG)) }
+
+    fun scaleInputs(multiplier: Double) {
+        fun String.scaled(): String = toDoubleOrNull()?.let { (it * multiplier).formatOneDecimal() } ?: this
+        caloriesInput = caloriesInput.scaled()
+        carbsInput = carbsInput.scaled()
+        fiberInput = fiberInput.scaled()
+        sugarsInput = sugarsInput.scaled()
+        zeroAlcInput = zeroAlcInput.scaled()
+        partialAlcInput = partialAlcInput.scaled()
+        proteinInput = proteinInput.scaled()
+        fatInput = fatInput.scaled()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Adjust Nutrition (per 100g)") },
+        title = {
+            Text(
+                text = if (editPerServing) "Adjust Nutrition (Per Serving)" else "Adjust Nutrition (Per 100g)",
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
         text = {
             Column(
                 modifier = Modifier
@@ -706,30 +923,121 @@ private fun AdjustNutritionValuesDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (editPerServing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                if (!editPerServing) {
+                                    servingGramsInput.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { g ->
+                                        scaleInputs(g / 100.0)
+                                    }
+                                    editPerServing = true
+                                    servingWeightError = false
+                                }
+                            }
+                            .testTag("adjust_mode_per_serving")
+                    ) {
+                        Text(
+                            text = "Per Serving",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (editPerServing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (!editPerServing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                if (editPerServing) {
+                                    servingGramsInput.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { g ->
+                                        scaleInputs(100.0 / g)
+                                    }
+                                    editPerServing = false
+                                    servingWeightError = false
+                                }
+                            }
+                            .testTag("adjust_mode_per_100g")
+                    ) {
+                        Text(
+                            text = "Per 100g",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (!editPerServing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+
                 Text(
-                    text = "Update any field below to match your package label or desired values.",
+                    text = if (editPerServing) {
+                        "Enter values directly from the label's serving column. They are normalized to 100g automatically."
+                    } else {
+                        "Enter nutrition values per 100g."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { nameInput = it },
-                    label = { Text("Food Name") },
+                    label = { Text("Food Name", maxLines = 1) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (editPerServing) {
+                    OutlinedTextField(
+                        value = servingGramsInput,
+                        onValueChange = { raw ->
+                            servingGramsInput = raw.filter { it.isDigit() || it == '.' }
+                            servingWeightError = false
+                        },
+                        label = { Text("Serving weight (g)", maxLines = 1) },
+                        placeholder = { Text("e.g. 55") },
+                        isError = servingWeightError,
+                        supportingText = if (servingWeightError) {
+                            { Text("Enter a serving weight in grams or switch to Per 100g.") }
+                        } else null,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("adjust_serving_grams_input")
+                    )
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = carbsInput,
-                        onValueChange = { carbsInput = it },
-                        label = { Text("Total Carbs /100g") },
+                        onValueChange = { carbsInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Carbs (g)", maxLines = 1) },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = fiberInput,
-                        onValueChange = { fiberInput = it },
-                        label = { Text("Fiber /100g") },
+                        onValueChange = { fiberInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Fiber (g)", maxLines = 1) },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
@@ -737,15 +1045,17 @@ private fun AdjustNutritionValuesDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = zeroAlcInput,
-                        onValueChange = { zeroAlcInput = it },
-                        label = { Text("Zero-GI Alc /100g") },
+                        onValueChange = { zeroAlcInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Zero-GI Alc (g)", maxLines = 1) },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = partialAlcInput,
-                        onValueChange = { partialAlcInput = it },
-                        label = { Text("Partial-GI Alc /100g") },
+                        onValueChange = { partialAlcInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Partial Alc (g)", maxLines = 1) },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
@@ -753,58 +1063,142 @@ private fun AdjustNutritionValuesDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = proteinInput,
-                        onValueChange = { proteinInput = it },
-                        label = { Text("Protein /100g") },
+                        onValueChange = { proteinInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Protein (g)", maxLines = 1) },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = fatInput,
-                        onValueChange = { fatInput = it },
-                        label = { Text("Fat /100g") },
+                        onValueChange = { fatInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Fat (g)", maxLines = 1) },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
                 }
-                OutlinedTextField(
-                    value = caloriesInput,
-                    onValueChange = { caloriesInput = it },
-                    label = { Text("Calories /100g") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = sugarsInput,
+                        onValueChange = { sugarsInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Sugars (g)", maxLines = 1) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = caloriesInput,
+                        onValueChange = { caloriesInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Calories", maxLines = 1) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val totalC = carbsInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: item.per100g.totalCarbsG
-                    val fiber = fiberInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: item.per100g.dietaryFiberG
-                    val zeroA = zeroAlcInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: item.per100g.zeroImpactSugarAlcoholsG
-                    val partialA = partialAlcInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: item.per100g.partialImpactSugarAlcoholsG
-                    val netC = Per100gMacros.computeNetCarbsPer100g(totalC, fiber, zeroA, partialA)
-                    val verdict = when {
-                        item.ingredientsAudit.redFlags.isNotEmpty() && netC > 15.0 -> KetoVerdict.NOT_KETO
-                        netC <= 6.0 && item.ingredientsAudit.redFlags.isEmpty() -> KetoVerdict.KETO_FRIENDLY
-                        netC <= 18.0 -> KetoVerdict.MODERATE
-                        else -> KetoVerdict.NOT_KETO
+                    val parsedServingG = servingGramsInput.toDoubleOrNull()?.takeIf { it > 0.0 }
+                    if (editPerServing && parsedServingG == null) {
+                        servingWeightError = true
+                        return@Button
                     }
+                    val factor = if (editPerServing && parsedServingG != null) 100.0 / parsedServingG else 1.0
+                    val remainingMissing = buildList {
+                        if ("Total Carbs" in originallyMissing && carbsInput.toDoubleOrNull() == null) add("Total Carbs")
+                        if ("Dietary Fiber" in originallyMissing && fiberInput.toDoubleOrNull() == null) add("Dietary Fiber")
+                        if ("Calories" in originallyMissing && caloriesInput.toDoubleOrNull() == null) add("Calories")
+                        if ("Fat" in originallyMissing && fatInput.toDoubleOrNull() == null) add("Fat")
+                        if ("Protein" in originallyMissing && proteinInput.toDoubleOrNull() == null) add("Protein")
+                        if ("Total Sugars" in originallyMissing && sugarsInput.toDoubleOrNull() == null) add("Total Sugars")
+                    }
+                    val totalC = (carbsInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: (item.per100g.totalCarbsG / factor)) * factor
+                    val fiber = (fiberInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: (item.per100g.dietaryFiberG / factor)) * factor
+                    val sugars = (sugarsInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: (item.per100g.totalSugarsG / factor)) * factor
+                    val zeroA = (zeroAlcInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: (item.per100g.zeroImpactSugarAlcoholsG / factor)) * factor
+                    val partialA = (partialAlcInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: (item.per100g.partialImpactSugarAlcoholsG / factor)) * factor
+                    val calories = (caloriesInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: (item.per100g.calories / factor)) * factor
+                    val protein = (proteinInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: (item.per100g.proteinG / factor)) * factor
+                    val fat = (fatInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: (item.per100g.fatG / factor)) * factor
+                    val netC = Per100gMacros.computeNetCarbsPer100g(totalC, fiber, zeroA, partialA)
+                    val rawVerdict = computeKetoVerdict(netC, audit.redFlags)
+                    val verdict = if (remainingMissing.isNotEmpty() && rawVerdict == KetoVerdict.KETO_FRIENDLY) {
+                        KetoVerdict.MODERATE
+                    } else {
+                        rawVerdict
+                    }
+
+                    val effectiveServingG = if (editPerServing) parsedServingG else (audit.servingSizeGrams ?: 100.0)
+                    val effectiveServingLabel = if (editPerServing) {
+                        audit.servingSizeLabel?.takeIf { it != "100g" }
+                    } else {
+                        audit.servingSizeLabel ?: "100g"
+                    }
+                    val updatedPresets = if (editPerServing && parsedServingG != null) {
+                        NutritionLabelOcrParser.buildPortionPresets(
+                            servingGrams = parsedServingG,
+                            servingMeasureLabel = effectiveServingLabel
+                        )
+                    } else if (!audit.isNormalizedTo100g) {
+                        NutritionLabelOcrParser.buildPortionPresets(
+                            servingGrams = null,
+                            isPer100gLabel = true
+                        )
+                    } else {
+                        item.portionPresets
+                    }
+
+                    val reason = buildString {
+                        if ("Total Carbs" in remainingMissing) {
+                            append("Incomplete values — Total Carbs not yet entered (not treated as 0g).")
+                        } else {
+                            if (editPerServing && parsedServingG != null) {
+                                append("Updated values (${parsedServingG.formatOneDecimal()}g serving normalized to 100g): ")
+                            } else {
+                                append("Updated values: ")
+                            }
+                            append("${netC.formatOneDecimal()}g net carbs per 100g.")
+                            if (remainingMissing.isNotEmpty()) {
+                                append(" Still missing: ${remainingMissing.joinToString(", ")}.")
+                            }
+                        }
+                        if (audit.redFlags.isNotEmpty()) {
+                            append(" Watch for ${audit.redFlags.joinToString { it.ingredient }}.")
+                        }
+                    }
+
                     onSave(
                         item.copy(
                             itemName = nameInput.trim().ifEmpty { item.itemName },
                             verdict = verdict,
-                            verdictReason = "Updated values: ${netC.formatOneDecimal()}g net carbs per 100g.",
+                            verdictReason = reason,
                             per100g = item.per100g.copy(
-                                calories = caloriesInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: item.per100g.calories,
+                                calories = calories,
                                 totalCarbsG = totalC,
                                 dietaryFiberG = fiber,
+                                totalSugarsG = sugars,
                                 zeroImpactSugarAlcoholsG = zeroA,
                                 partialImpactSugarAlcoholsG = partialA,
                                 netCarbsG = netC,
-                                proteinG = proteinInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: item.per100g.proteinG,
-                                fatG = fatInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: item.per100g.fatG
+                                proteinG = protein,
+                                fatG = fat
                             ),
-                            ingredientsAudit = item.ingredientsAudit.copy(ocrNeedsReviewNote = null)
+                            portionPresets = updatedPresets,
+                            ingredientsAudit = audit.copy(
+                                ocrNeedsReviewNote = if (remainingMissing.isEmpty()) {
+                                    null
+                                } else {
+                                    "Still missing: ${remainingMissing.joinToString(", ")}. Tap Adjust to complete them."
+                                },
+                                servingSizeGrams = effectiveServingG,
+                                servingSizeLabel = effectiveServingLabel,
+                                isNormalizedTo100g = true,
+                                ocrConfidenceSummary = if (remainingMissing.isEmpty()) "Verified manually" else "Partially updated",
+                                missingCoreFields = remainingMissing
+                            )
                         )
                     )
                 },

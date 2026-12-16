@@ -1,0 +1,58 @@
+{
+  "id": "fennec-sliced-strawberries",
+  "displayName": "Fennec Sliced Strawberries",
+  "shortLabel": "Fennec Strawberries",
+  "subtitle": "140g serving · EN/FR · 2 photos",
+  "photoFiles": [
+    "ocr_front.txt",
+    "ocr_nutrition.txt"
+  ],
+  "serving": {
+    "grams": 140.0,
+    "label": "1 cup",
+    "isNormalizedTo100g": true
+  },
+  "rawPerServing": {
+    "calories": 50.0,
+    "fatG": 0.2,
+    "saturatedFatG": 0.0,
+    "transFatG": 0.0,
+    "totalCarbsG": 13.0,
+    "dietaryFiberG": 3.0,
+    "totalSugarsG": 6.0,
+    "sugarAlcoholsG": 0.0,
+    "proteinG": 0.0,
+    "netCarbsG": 10.0,
+    "netCarbsWithoutSugarAlcoholSubG": 10.0
+  },
+  "per100g": {
+    "calories": 35.71,
+    "fatG": 0.14,
+    "totalCarbsG": 9.29,
+    "dietaryFiberG": 2.14,
+    "totalSugarsG": 4.29,
+    "sugarAlcoholsG": 0.0,
+    "proteinG": 0.0,
+    "netCarbsG": 7.14,
+    "netCarbsWithoutSugarAlcoholSubG": 7.14
+  },
+  "portion30g": {
+    "calories": 10.71,
+    "fatG": 0.04,
+    "totalCarbsG": 2.79,
+    "dietaryFiberG": 0.64,
+    "totalSugarsG": 1.29,
+    "sugarAlcoholsG": 0.0,
+    "proteinG": 0.0,
+    "netCarbsG": 2.14,
+    "netCarbsWithoutSugarAlcoholSubG": 2.14
+  },
+  "expectedVerdict": "MODERATE",
+  "expectedFirstPresetDisplay": "1 serving · 1 cup (140g)",
+  "expectedPresetGrams": [140.0, 35.0, 70.0, 30.0, 100.0],
+  "expectedSweeteners": [],
+  "expectedRedFlags": [],
+  "forbiddenRedFlags": ["Sugar", "Agave"],
+  "expectedCoreFieldsRead": 7,
+  "expectedNameContains": "Fennec"
+}

@@ -1,0 +1,59 @@
+{
+  "id": "skotidakis-greek-yogurt-5",
+  "displayName": "Skotidakis Greek Plain Yogurt 5%",
+  "shortLabel": "Skotidakis Yogurt 5%",
+  "subtitle": "115g serving · EN/FR · 3 photos",
+  "photoFiles": [
+    "ocr_front.txt",
+    "ocr_nutrition.txt",
+    "ocr_ingredients.txt"
+  ],
+  "serving": {
+    "grams": 115.0,
+    "label": "1/2 cup",
+    "isNormalizedTo100g": true
+  },
+  "rawPerServing": {
+    "calories": 110.0,
+    "fatG": 6.0,
+    "saturatedFatG": 3.5,
+    "transFatG": 0.0,
+    "totalCarbsG": 5.0,
+    "dietaryFiberG": 0.0,
+    "totalSugarsG": 3.0,
+    "sugarAlcoholsG": 0.0,
+    "proteinG": 10.0,
+    "netCarbsG": 5.0,
+    "netCarbsWithoutSugarAlcoholSubG": 5.0
+  },
+  "per100g": {
+    "calories": 95.65,
+    "fatG": 5.22,
+    "totalCarbsG": 4.35,
+    "dietaryFiberG": 0.0,
+    "totalSugarsG": 2.61,
+    "sugarAlcoholsG": 0.0,
+    "proteinG": 8.7,
+    "netCarbsG": 4.35,
+    "netCarbsWithoutSugarAlcoholSubG": 4.35
+  },
+  "portion30g": {
+    "calories": 28.7,
+    "fatG": 1.57,
+    "totalCarbsG": 1.3,
+    "dietaryFiberG": 0.0,
+    "totalSugarsG": 0.78,
+    "sugarAlcoholsG": 0.0,
+    "proteinG": 2.61,
+    "netCarbsG": 1.3,
+    "netCarbsWithoutSugarAlcoholSubG": 1.3
+  },
+  "expectedVerdict": "KETO_FRIENDLY",
+  "expectedFirstPresetDisplay": "1 serving · 1/2 cup (115g)",
+  "expectedPresetGrams": [115.0, 57.5, 230.0, 30.0, 100.0],
+  "expectedSweeteners": [],
+  "expectedRedFlags": [],
+  "forbiddenRedFlags": ["Sugar", "Agave"],
+  "expectedCoreFieldsRead": 7,
+  "expectedNameContains": "Skotidakis"
+}

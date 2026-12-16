@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.BowlIngredient
@@ -120,13 +122,16 @@ fun MealBuilderScreen(
     }
 
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
             modifier = Modifier
                 .widthIn(max = 620.dp)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -141,10 +146,10 @@ fun MealBuilderScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.Bottom
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Combined Bowl Net Carbs",
                                     style = MaterialTheme.typography.labelMedium,
@@ -161,7 +166,10 @@ fun MealBuilderScreen(
                                 Text(
                                     text = "${pctOfTarget.formatOneDecimal()}% of ${dailyTargetG}g target",
                                     style = MonoMetricMedium,
-                                    color = gaugeColor
+                                    color = gaugeColor,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Text(
                                     text = "${totals.calories.formatOneDecimal()} kcal",
@@ -671,7 +679,7 @@ private fun BowlIngredientRow(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Portion: ${ingredient.selectedLabel} (${ingredient.grams.formatOneDecimal()}g)",
+                        text = "Portion: ${PortionPreset(ingredient.selectedLabel, ingredient.grams).displayLabel()}",
                         modifier = Modifier.weight(1f)
                     )
                     Icon(
@@ -695,7 +703,7 @@ private fun BowlIngredientRow(
                     }
                     options.forEach { preset ->
                         DropdownMenuItem(
-                            text = { Text("${preset.label} (${preset.grams.formatOneDecimal()}g)") },
+                            text = { Text(preset.displayLabel()) },
                             onClick = {
                                 onUpdatePortion(preset.label, preset.grams)
                                 dropdownExpanded = false

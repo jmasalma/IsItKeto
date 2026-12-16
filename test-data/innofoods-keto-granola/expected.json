@@ -1,0 +1,59 @@
+{
+  "id": "innofoods-keto-granola",
+  "displayName": "Innofoods Keto Granola",
+  "shortLabel": "Innofoods Granola",
+  "subtitle": "55g serving · EN/FR · 3 photos",
+  "photoFiles": [
+    "ocr_front.txt",
+    "ocr_back_full.txt",
+    "ocr_nutrition_closeup.txt"
+  ],
+  "serving": {
+    "grams": 55.0,
+    "label": "1 cup",
+    "isNormalizedTo100g": true
+  },
+  "rawPerServing": {
+    "calories": 330.0,
+    "fatG": 27.0,
+    "saturatedFatG": 15.0,
+    "transFatG": 0.0,
+    "totalCarbsG": 17.0,
+    "dietaryFiberG": 10.0,
+    "totalSugarsG": 5.0,
+    "sugarAlcoholsG": 1.0,
+    "proteinG": 7.0,
+    "netCarbsG": 6.0,
+    "netCarbsWithoutSugarAlcoholSubG": 7.0
+  },
+  "per100g": {
+    "calories": 600.0,
+    "fatG": 49.09,
+    "totalCarbsG": 30.91,
+    "dietaryFiberG": 18.18,
+    "totalSugarsG": 9.09,
+    "sugarAlcoholsG": 1.82,
+    "proteinG": 12.73,
+    "netCarbsG": 10.91,
+    "netCarbsWithoutSugarAlcoholSubG": 12.73
+  },
+  "portion30g": {
+    "calories": 180.0,
+    "fatG": 14.73,
+    "totalCarbsG": 9.27,
+    "dietaryFiberG": 5.45,
+    "totalSugarsG": 2.73,
+    "sugarAlcoholsG": 0.55,
+    "proteinG": 3.82,
+    "netCarbsG": 3.27,
+    "netCarbsWithoutSugarAlcoholSubG": 3.82
+  },
+  "expectedVerdict": "MODERATE",
+  "expectedFirstPresetDisplay": "1 serving · 1 cup (55g)",
+  "expectedPresetGrams": [55.0, 13.75, 27.5, 30.0, 100.0],
+  "expectedSweeteners": ["Erythritol", "Stevia"],
+  "expectedRedFlags": ["Tapioca Syrup"],
+  "forbiddenRedFlags": ["Agave"],
+  "expectedCoreFieldsRead": 7,
+  "expectedNameContains": "Innofoods"
+}

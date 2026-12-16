@@ -191,9 +191,18 @@ fun IsItKetoApp(
                     onSwitchAlternative = viewModel::switchResultAlternative,
                     onSelectPortion = viewModel::selectResultPortion,
                     onToggleStar = viewModel::toggleStar,
-                    onAddToBowl = { viewModel.addToBowl(it, navigateToBuilder = false) },
+                    onAddToBowl = {
+                        viewModel.addToBowl(
+                            item = it,
+                            navigateToBuilder = false,
+                            preferredLabel = resultPortionLabel,
+                            preferredGrams = resultGrams
+                        )
+                    },
                     onUpdateItem = viewModel::updateItem,
-                    onClearResult = viewModel::clearScanResult
+                    onClearResult = viewModel::clearScanResult,
+                    devSamplePresets = viewModel.devSamplePresets,
+                    onLoadDevSample = if (BuildConfig.DEBUG) viewModel::loadDevSampleLabel else null
                 )
 
                 AppTab.PANTRY -> PantryScreen(

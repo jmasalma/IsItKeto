@@ -247,12 +247,12 @@ class LiveGeminiVisionRepository(
 
         val instructionText = buildString {
             append("Analyze the provided food/product photo(s) (and optional user note) for a ketogenic diet evaluation. ")
-            append("If packaged label photos are shown, read the Nutrition Facts and Ingredients list accurately (US/Canadian metric or imperial formats) and normalize all macros to a per-100g baseline (`per_100g`). ")
+            append("If packaged label photos are shown, read the Nutrition Facts and Ingredients list accurately (including bilingual EN/FR Canadian labels such as 'Per 1 cup (55 g) / pour 1 tasse (55 g)', 'Fibre / Fibres', 'Sugar Alcohols / Polyalcools') and ALWAYS scale per-serving numbers by (100 / serving_grams) into the per-100g baseline (`per_100g`). ")
             append("If whole unlabeled food (produce, nuts, meat, cheese, berries, eggs) is shown, provide an accurate USDA-style per-100g estimate (`whole_food_estimate`). ")
             append("Compute net_carbs_g = max(0, total_carbs_g - dietary_fiber_g - zero_impact_sugar_alcohols_g - 0.5 * partial_impact_sugar_alcohols_g). ")
             append("Categorize Erythritol, Allulose, Stevia, and Monk Fruit under zero_impact_sugar_alcohols_g / zero_gi; categorize Maltitol, Sorbitol, Xylitol, and Isomalt under partial_impact_sugar_alcohols_g / partial_gi. ")
-            append("Generate 4 to 6 realistic household and metric portion_presets tailored to the food's density (e.g. label serving, 1/4 cup, 1/2 cup, 1 cup, 1 tbsp, 100g). ")
-            append("Flag hidden starches or sugars (maltodextrin, dextrose, modified starch, wheat/rice flour, cane sugar, corn syrup) in ingredients_audit.red_flags.")
+            append("Put the label's actual serving size FIRST in portion_presets (e.g. '1 serving · 1 cup' with the exact serving grams, derived from the label's cup density rather than generic 120g), followed by 3 to 5 realistic household and metric options including 100g. ")
+            append("Flag hidden starches or sugars (maltodextrin, dextrose, tapioca syrup, modified starch, wheat/rice flour, cane sugar, corn syrup, agave syrup) in ingredients_audit.red_flags; do NOT flag 'inulin (blue agave)' as agave syrup since inulin is a prebiotic fiber.")
             if (!userNote.isNullOrBlank()) {
                 append("\nUser note: ").append(userNote)
             }
@@ -527,6 +527,7 @@ class LiveGeminiVisionRepository(
             }
         }
 
+        val servingPreset = presets.firstOrNull { "serving" in it.label.lowercase() }
         return FoodItem(
             itemName = itemName,
             sourceType = sourceType,
@@ -537,7 +538,10 @@ class LiveGeminiVisionRepository(
             ingredientsAudit = IngredientsAudit(
                 sweetenersDetected = sweeteners,
                 redFlags = redFlags,
-                analysisSourceName = AnalysisSource.GEMINI_AI.name
+                analysisSourceName = AnalysisSource.GEMINI_AI.name,
+                servingSizeGrams = servingPreset?.grams,
+                servingSizeLabel = servingPreset?.label,
+                isNormalizedTo100g = true
             ),
             isSampleResponse = false
         )

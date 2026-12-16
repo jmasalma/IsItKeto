@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.ai.ImageDownscaler
 import com.example.data.ai.KetoAnalysisRepository
 import com.example.data.ai.LiveGeminiVisionRepository
@@ -13,11 +14,14 @@ import com.example.data.ai.SmartKetoAnalysisRepository
 import com.example.data.local.AppDatabase
 import com.example.data.ondevice.BundledFoodCatalog
 import com.example.data.ondevice.MlKitOnDeviceVisionService
+import com.example.data.ondevice.NutritionLabelOcrParser
 import com.example.data.preferences.ApiKeyStatus
 import com.example.data.preferences.GeminiModelOptions
 import com.example.data.preferences.PreferencesRepository
 import com.example.data.preferences.ScanEngineMode
 import com.example.data.repository.PantryRepository
+import com.example.dev.DevSampleLabels
+import com.example.dev.DevSamplePreset
 import com.example.model.AnalysisSource
 import com.example.model.BowlIngredient
 import com.example.model.FoodItem
@@ -26,6 +30,7 @@ import com.example.model.Per100gMacros
 import com.example.model.PortionPreset
 import com.example.model.SavedBowl
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class AppTab {
     SCAN,
@@ -69,6 +75,12 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
         onDeviceVisionService = onDeviceService,
         geminiVisionRepository = geminiRepo
     )
+
+    val devSamplePresets: List<DevSamplePreset> = if (BuildConfig.DEBUG) {
+        DevSampleLabels.getPresets(application)
+    } else {
+        emptyList()
+    }
 
     private val _activeTab = MutableStateFlow(AppTab.SCAN)
     val activeTab: StateFlow<AppTab> = _activeTab.asStateFlow()
@@ -301,6 +313,28 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun loadDevSampleLabel(preset: DevSamplePreset) {
+        if (!BuildConfig.DEBUG) return
+        viewModelScope.launch {
+            _scanState.value = ScanUiState.Analyzing
+            val photoTexts = withContext(Dispatchers.IO) {
+                DevSampleLabels.loadPhotoTexts(getApplication(), preset)
+            }
+            if (photoTexts.isEmpty()) {
+                _scanState.value = ScanUiState.Error("Could not load dev sample fixture: ${preset.id}.")
+                return@launch
+            }
+            val parsed = withContext(Dispatchers.Default) {
+                NutritionLabelOcrParser.parse(photoTexts, userHint = null)
+            }
+            val item = parsed.foodItem.copy(isSampleResponse = true)
+            pantryRepo.saveItem(item)
+            applyDefaultPortionForResult(item)
+            _scanState.value = ScanUiState.Result(item = item)
+            _statusBanner.value = "Loaded sample: ${preset.shortLabel} (${photoTexts.size} OCR fixtures)"
+        }
+    }
+
     fun switchResultAlternative(alternative: FoodItem) {
         val current = _scanState.value as? ScanUiState.Result ?: return
         val previous = current.item
@@ -323,8 +357,11 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
         _scanState.value = ScanUiState.Analyzing
         var compressed: List<ByteArray> = emptyList()
         try {
+            val usesCloud = aiRepository.willUseCloudGemini()
+            val maxDim = if (usesCloud) ImageDownscaler.CLOUD_MAX_DIMENSION else ImageDownscaler.ON_DEVICE_OCR_MAX_DIMENSION
+            val quality = if (usesCloud) ImageDownscaler.CLOUD_JPEG_QUALITY else ImageDownscaler.ON_DEVICE_OCR_JPEG_QUALITY
             compressed = uris.mapNotNull { uri ->
-                ImageDownscaler.compressToJpegBytes(context, uri)
+                ImageDownscaler.compressToJpegBytes(context, uri, maxDim, quality)
             }
             if (uris.isNotEmpty() && compressed.isEmpty()) {
                 _scanState.value = ScanUiState.Error("Could not read the selected image(s). Please try another photo.")
@@ -389,6 +426,13 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
             pantryRepo.saveItem(item)
             val currentResult = _scanState.value as? ScanUiState.Result
             if (currentResult?.item?.id == item.id) {
+                val prevAudit = currentResult.item.ingredientsAudit
+                val newAudit = item.ingredientsAudit
+                val servingChanged = (!prevAudit.isNormalizedTo100g && newAudit.isNormalizedTo100g) ||
+                    (newAudit.servingSizeGrams != null && newAudit.servingSizeGrams != prevAudit.servingSizeGrams)
+                if (servingChanged) {
+                    applyDefaultPortionForResult(item)
+                }
                 _scanState.value = currentResult.copy(item = item)
             }
         }
@@ -426,10 +470,24 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun addToBowl(item: FoodItem, navigateToBuilder: Boolean = false) {
-        val defaultPreset = item.portionPresets.firstOrNull { "1/2" in it.label }
-            ?: item.portionPresets.firstOrNull()
-            ?: PortionPreset("100g", 100.0)
+    fun addToBowl(
+        item: FoodItem,
+        navigateToBuilder: Boolean = false,
+        preferredLabel: String? = null,
+        preferredGrams: Double? = null
+    ) {
+        val chosenLabel: String
+        val chosenGrams: Double
+        if (!preferredLabel.isNullOrBlank() && preferredGrams != null && preferredGrams > 0.0) {
+            chosenLabel = preferredLabel
+            chosenGrams = preferredGrams
+        } else {
+            val defaultPreset = item.portionPresets.firstOrNull { "serving" in it.label.lowercase() }
+                ?: item.portionPresets.firstOrNull()
+                ?: PortionPreset("100g", 100.0)
+            chosenLabel = defaultPreset.label
+            chosenGrams = defaultPreset.grams
+        }
         val ingredient = BowlIngredient(
             foodItemId = item.id,
             foodNameSnapshot = item.itemName,
@@ -437,8 +495,8 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
             portionPresetsSnapshot = item.portionPresets.ifEmpty {
                 listOf(PortionPreset("100g", 100.0))
             },
-            selectedLabel = defaultPreset.label,
-            grams = defaultPreset.grams
+            selectedLabel = chosenLabel,
+            grams = chosenGrams
         )
         _bowlIngredients.value = _bowlIngredients.value + ingredient
         _statusBanner.value = "Added ${item.itemName} to Meal Builder."

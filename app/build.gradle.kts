@@ -69,6 +69,11 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+  sourceSets {
+    getByName("debug") {
+      assets.directories.add("../test-data")
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true

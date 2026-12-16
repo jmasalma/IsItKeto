@@ -9,6 +9,7 @@ import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +55,7 @@ class MlKitOnDeviceVisionService(
                     try {
                         val image = InputImage.fromBitmap(bitmap, 0)
                         val textResult = runCatching { textClient.process(image).awaitTask() }.getOrNull()
-                        val text = textResult?.text?.trim().orEmpty()
+                        val text = textResult?.let { extractOrderedText(it) }.orEmpty()
                         if (text.isNotEmpty()) {
                             recognizedTexts.add(text)
                         }
@@ -78,9 +79,8 @@ class MlKitOnDeviceVisionService(
             runCatching { labelClient?.close() }
         }
 
-        val combinedOcr = recognizedTexts.joinToString("\n")
-        if (combinedOcr.isNotBlank()) {
-            val parsed = NutritionLabelOcrParser.parse(combinedOcr, userNote)
+        if (recognizedTexts.isNotEmpty()) {
+            val parsed = NutritionLabelOcrParser.parse(recognizedTexts, userNote)
             if (parsed.isNutritionOrIngredientText) {
                 return@withContext AnalysisOutcome(
                     primaryItem = parsed.foodItem,
@@ -124,6 +124,60 @@ class MlKitOnDeviceVisionService(
             primaryItem = primary,
             suggestedAlternatives = alternatives
         )
+    }
+
+    private fun extractOrderedText(visionText: Text): String {
+        val lines = visionText.textBlocks
+            .flatMap { it.lines }
+            .filter { it.text.isNotBlank() && it.boundingBox != null }
+        if (lines.isEmpty()) return visionText.text.trim()
+
+        val sorted = lines.sortedWith(
+            compareBy<Text.Line> { it.boundingBox!!.centerY() }
+                .thenBy { it.boundingBox!!.left }
+        )
+
+        val rows = mutableListOf<MutableList<Text.Line>>()
+        for (line in sorted) {
+            val box = line.boundingBox!!
+            val lineHeight = box.height().coerceAtLeast(1)
+            val targetRow = rows.lastOrNull()?.takeIf { row ->
+                val avgCenterY = row.map { it.boundingBox!!.centerY() }.average()
+                val avgHeight = row.map { it.boundingBox!!.height().coerceAtLeast(1) }.average()
+                kotlin.math.abs(box.centerY() - avgCenterY) <= minOf(lineHeight.toDouble(), avgHeight) * 0.60
+            }
+            if (targetRow != null) {
+                targetRow.add(line)
+            } else {
+                rows.add(mutableListOf(line))
+            }
+        }
+
+        val shortNumericRegex = Regex("""^[\d.,\s/()+\-gGmMkKcCaAlL%]+$""")
+        return buildString {
+            for (row in rows) {
+                row.sortBy { it.boundingBox!!.left }
+                append(row.first().text.trim())
+                for (i in 1 until row.size) {
+                    val prevBox = row[i - 1].boundingBox!!
+                    val currTrim = row[i].text.trim()
+                    val currBox = row[i].boundingBox!!
+                    val gap = currBox.left - prevBox.right
+                    val refHeight = maxOf(prevBox.height(), currBox.height()).coerceAtLeast(1)
+                    val isShortNumericToken = currTrim.length <= 14 &&
+                        currTrim.any { it.isDigit() } &&
+                        shortNumericRegex.matches(currTrim)
+                    if (gap <= refHeight * 2.2 || (gap <= refHeight * 8.0 && isShortNumericToken)) {
+                        append(' ')
+                        append(currTrim)
+                    } else {
+                        append('\n')
+                        append(currTrim)
+                    }
+                }
+                append('\n')
+            }
+        }.trim()
     }
 
     private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->

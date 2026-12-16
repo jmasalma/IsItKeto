@@ -4,7 +4,9 @@ import com.example.data.ondevice.NutritionLabelOcrParser
 import com.example.model.AnalysisSource
 import com.example.model.KetoVerdict
 import com.example.model.Per100gMacros
+import com.example.model.PortionPreset
 import com.example.model.SweetenerCategory
+import com.example.model.formatOneDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -134,5 +136,219 @@ class ExampleUnitTest {
     fun ocrParser_nonLabelPhotoTextReturnsFalse() {
         val parsed = NutritionLabelOcrParser.parse("Fresh green avocado slices on a ceramic plate")
         assertFalse(parsed.isNutritionOrIngredientText)
+    }
+
+    @Test
+    fun ocrParser_innofoodsCanadianBilingualLabelNormalizesAndAuditsAccurately() {
+        val labelText = """
+            Nutrition Facts
+            Valeur nutritive
+            Per 1 cup (55 g)
+            pour 1 tasse (55 g)
+            Calories 330
+            % Daily Value *
+            % valeur quotidienne *
+            Fat / Lipides 27 g 36 %
+            Saturated / saturés 15 g 75 %
+            + Trans / trans 0 g
+            Carbohydrate / Glucides 17 g
+            Fibre / Fibres 10 g 36 %
+            Sugars / Sucres 5 g 5 %
+            Sugar Alcohols / Polyalcools 1g
+            Protein / Protéines 7 g
+            Cholesterol / Cholestérol 0 mg
+            Sodium 120 mg 5 %
+            * 5% or less is a little, 15% or more is a lot
+            INGREDIENTS: (Organic*) Coconut*, Almonds*, Sugars* (tapioca syrup*), Pumpkin seeds*, Sunflower seeds*, Pecans*, Erythritol*, Hulled hemp seeds*, Coconut oil*, Coconut butter*, Inulin* (blue agave*), Natural flavour*, Himalayan salt, Cinnamon*, Vanilla extract*, Stevia extract*.
+        """.trimIndent()
+
+        val parsed = NutritionLabelOcrParser.parse(labelText)
+        assertTrue(parsed.isNutritionOrIngredientText)
+        val item = parsed.foodItem
+        val audit = item.ingredientsAudit
+
+        assertNull(audit.ocrNeedsReviewNote)
+        assertTrue(audit.isNormalizedTo100g)
+        assertEquals(55.0, audit.servingSizeGrams ?: 0.0, 0.01)
+        assertEquals("1 cup", audit.servingSizeLabel)
+        assertTrue(audit.ocrConfidenceSummary?.contains("7/7") == true)
+
+        // Normalized per 100g (raw * 100 / 55)
+        assertEquals(600.0, item.per100g.calories, 0.1)
+        assertEquals(49.09, item.per100g.fatG, 0.05)
+        assertEquals(30.91, item.per100g.totalCarbsG, 0.05)
+        assertEquals(18.18, item.per100g.dietaryFiberG, 0.05)
+        assertEquals(9.09, item.per100g.totalSugarsG, 0.05)
+        assertEquals(1.82, item.per100g.zeroImpactSugarAlcoholsG, 0.05)
+        assertEquals(0.0, item.per100g.partialImpactSugarAlcoholsG, 0.01)
+        assertEquals(12.73, item.per100g.proteinG, 0.05)
+        assertEquals(10.91, item.per100g.netCarbsG, 0.05)
+
+        // Scaling back to 55g (1 serving) matches package ground truth
+        val oneServing = item.per100g.scale(55.0)
+        assertEquals(330.0, oneServing.calories, 0.1)
+        assertEquals(27.0, oneServing.fatG, 0.05)
+        assertEquals(17.0, oneServing.totalCarbsG, 0.05)
+        assertEquals(10.0, oneServing.dietaryFiberG, 0.05)
+        assertEquals(5.0, oneServing.totalSugarsG, 0.05)
+        assertEquals(1.0, oneServing.zeroImpactSugarAlcoholsG, 0.05)
+        assertEquals(7.0, oneServing.proteinG, 0.05)
+        assertEquals(6.0, oneServing.netCarbsG, 0.05)
+        assertEquals(30.0, oneServing.percentOfTarget(20), 0.1)
+
+        // Scaling to 30g yields ~3.27g ("3.3"), NOT unscaled 5.1g
+        val thirtyGrams = item.per100g.scale(30.0)
+        assertEquals(3.27, thirtyGrams.netCarbsG, 0.05)
+        assertEquals("3.3", thirtyGrams.netCarbsG.formatOneDecimal())
+        assertEquals(180.0, thirtyGrams.calories, 0.1)
+
+        // Presets: serving first, label-density cup fractions, 30g and 100g without duplicate suffix
+        val firstPreset = item.portionPresets.first()
+        assertEquals(55.0, firstPreset.grams, 0.01)
+        assertEquals("1 serving · 1 cup (55g)", firstPreset.displayLabel())
+        assertTrue(item.portionPresets.any { it.label == "1/4 cup" && kotlin.math.abs(it.grams - 13.75) < 0.05 })
+        assertTrue(item.portionPresets.any { it.label == "1/2 cup" && kotlin.math.abs(it.grams - 27.5) < 0.05 })
+        assertTrue(item.portionPresets.any { it.displayLabel() == "30g" })
+        assertTrue(item.portionPresets.any { it.displayLabel() == "100g" })
+
+        // Ingredients audit: Erythritol + Stevia + Tapioca Syrup, NO false-positive Agave from inulin
+        assertTrue(audit.sweetenersDetected.any { it.name == "Erythritol" && it.category == SweetenerCategory.ZERO_GI })
+        assertTrue(audit.sweetenersDetected.any { it.name == "Stevia" && it.category == SweetenerCategory.ZERO_GI })
+        assertTrue(audit.redFlags.any { it.ingredient == "Tapioca Syrup" })
+        assertFalse(audit.redFlags.any { it.ingredient.contains("Agave", ignoreCase = true) })
+        assertEquals(KetoVerdict.MODERATE, item.verdict)
+    }
+
+    @Test
+    fun ocrParser_multiPhotoPrefersCrispCloseUpRegardlessOfOrder() {
+        val frontPhoto = """
+            ORGANIC / BIOLOGIQUE
+            innofoOds
+            KETO
+            GRAIN FREE GRANOLA
+            10g FIBRE / FIBRES
+            PER SERVING / PAR PORTION
+            600 g
+            High in Sat fat
+        """.trimIndent()
+
+        val noisyFullBack = """
+            VERY HIGH SOURCE OF FIBRE
+            Nutrition Facts
+            Calories 330
+            Fat 27 g
+            Carbohydrate / Glucides 17 g
+            Protein 7 g
+            Made in Canada from domestic and imported ingredients.
+            Store in a cool dry place.
+        """.trimIndent()
+
+        val crispCloseUp = """
+            Nutrition Facts / Valeur nutritive
+            Per 1 cup (55 g) / pour 1 tasse (55 g)
+            Calories 330
+            Fat / Lipides 27 g 36 %
+            Carbohydrate / Glucides 17 g
+            Fibre / Fibres 10 g 36 %
+            Sugars / Sucres 5 g 5 %
+            Sugar Alcohols / Polyalcools 1g
+            Protein / Protéines 7 g
+            INGREDIENTS / INGRÉDIENTS: Almonds, erythritol, sugars (tapioca syrup), stevia extract.
+        """.trimIndent()
+
+        val parsed = NutritionLabelOcrParser.parse(listOf(frontPhoto, noisyFullBack, crispCloseUp))
+        assertTrue(parsed.isNutritionOrIngredientText)
+        val item = parsed.foodItem
+        assertEquals(55.0, item.ingredientsAudit.servingSizeGrams ?: 0.0, 0.01)
+        assertNull(item.ingredientsAudit.ocrNeedsReviewNote)
+        assertEquals(6.0, item.per100g.scale(55.0).netCarbsG, 0.05)
+        assertTrue(item.itemName.contains("Innofoods"))
+        assertFalse(item.itemName.contains("innofoOds"))
+        assertTrue(item.ingredientsAudit.redFlags.any { it.ingredient == "Tapioca Syrup" })
+    }
+
+    @Test
+    fun ocrParser_handlesMultiLineFrenchAndCommaDecimalsAndMergedCaloriesHeader() {
+        val frenchSplit = """
+            Valeur nutritive
+            pour 1 tasse (55 g)
+            Calories 330 % Daily Value *
+            Lipides 27 g
+            Glucides
+            17 g
+            Fibre / Fibres
+            10 g 36 %
+            Sucres
+            5 g
+            Sugar Alcohols / Polyalcools
+            1,5 g
+            Protéines 7 g
+            Ingrédients: Amandes, érythritol, sirop d’érable.
+        """.trimIndent()
+
+        val parsed = NutritionLabelOcrParser.parse(frenchSplit)
+        assertTrue(parsed.isNutritionOrIngredientText)
+        val item = parsed.foodItem
+        assertNull(item.ingredientsAudit.ocrNeedsReviewNote)
+        assertEquals(55.0, item.ingredientsAudit.servingSizeGrams ?: 0.0, 0.01)
+        assertEquals("1 cup", item.ingredientsAudit.servingSizeLabel)
+        val serving = item.per100g.scale(55.0)
+        assertEquals(330.0, serving.calories, 0.1)
+        assertEquals(10.0, serving.dietaryFiberG, 0.05)
+        assertEquals(1.5, serving.zeroImpactSugarAlcoholsG, 0.05)
+        assertEquals(5.5, serving.netCarbsG, 0.05)
+        assertTrue(item.ingredientsAudit.redFlags.any { it.ingredient == "Maple Syrup" })
+    }
+
+    @Test
+    fun ocrParser_caloriesRejectsPercentageWithoutBacktracking() {
+        val bogusPercent = """
+            Nutrition Facts
+            Per 50 g
+            Calories 36 %
+            Total Carbohydrate 10 g
+        """.trimIndent()
+
+        val parsed = NutritionLabelOcrParser.parse(bogusPercent)
+        assertEquals(0.0, parsed.foodItem.per100g.calories, 0.01)
+        assertTrue(parsed.foodItem.ingredientsAudit.ocrNeedsReviewNote?.contains("Calories") == true)
+    }
+
+    @Test
+    fun ocrParser_missingServingWeightMarksUnscaledAndDefaultsTo100gPreset() {
+        val missingServing = """
+            Nutrition Facts
+            Calories 200
+            Fat 12 g
+            Carbohydrate 15 g
+            Fibre 5 g
+            Sugars 2 g
+            Protein 6 g
+        """.trimIndent()
+
+        val parsed = NutritionLabelOcrParser.parse(missingServing)
+        val item = parsed.foodItem
+        assertFalse(item.ingredientsAudit.isNormalizedTo100g)
+        val note = item.ingredientsAudit.ocrNeedsReviewNote
+        assertNotNull(note)
+        assertTrue(note!!.contains("Serving weight"))
+        assertTrue(note.contains("unscaled", ignoreCase = true))
+        assertTrue(item.verdictReason.contains("unscaled", ignoreCase = true))
+        assertEquals("100g", item.portionPresets.first().displayLabel())
+        assertEquals(10.0, item.per100g.netCarbsG, 0.05)
+    }
+
+    @Test
+    fun ocrParser_realAgaveSyrupIsStillFlagged() {
+        val audit = NutritionLabelOcrParser.auditIngredients("Ingredients: Almonds, organic agave syrup, sea salt.")
+        assertTrue(audit.redFlags.any { it.ingredient == "Agave Syrup" })
+        assertEquals(1, audit.redFlags.count { it.ingredient.contains("Agave") })
+    }
+
+    @Test
+    fun portionPreset_displayLabelAvoidsDuplicateGramSuffix() {
+        assertEquals("100g", PortionPreset("100g", 100.0).displayLabel())
+        assertEquals("1 serving (55g)", PortionPreset("1 serving (55g)", 55.0).displayLabel())
+        assertEquals("1 serving · 1 cup (55g)", PortionPreset("1 serving · 1 cup", 55.0).displayLabel())
     }
 }

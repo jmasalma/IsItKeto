@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,7 @@ import com.example.model.KetoVerdict
 import com.example.model.Per100gMacros
 import com.example.model.PortionPreset
 import com.example.model.SourceType
+import com.example.model.computeKetoVerdict
 import com.example.model.formatOneDecimal
 import com.example.ui.PantryFilter
 import com.example.ui.components.InteractiveResultCard
@@ -127,13 +129,16 @@ fun PantryScreen(
     }
 
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
             modifier = Modifier
                 .widthIn(max = 620.dp)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -457,7 +462,7 @@ private fun PantryItemCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "${defaultPreset.label} (${defaultPreset.grams.formatOneDecimal()}g): ${scaled.netCarbsG.formatOneDecimal()}g net • ${pct.formatOneDecimal()}% of ${dailyTargetG}g",
+                    text = "${defaultPreset.displayLabel()}: ${scaled.netCarbsG.formatOneDecimal()}g net • ${pct.formatOneDecimal()}% of ${dailyTargetG}g",
                     style = MonoMetricSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -563,7 +568,8 @@ private fun InspectEditFoodDialog(
                             portionGrams = g
                         },
                         onToggleStar = onToggleStar,
-                        onAddToBowl = onAddToBowl
+                        onAddToBowl = onAddToBowl,
+                        onUpdateItem = onSaveEdits
                     )
                 } else {
                     OutlinedTextField(
@@ -640,11 +646,7 @@ private fun InspectEditFoodDialog(
                         val zeroA = zeroAlcInput.toDoubleOrNull() ?: item.per100g.zeroImpactSugarAlcoholsG
                         val partialA = partialAlcInput.toDoubleOrNull() ?: item.per100g.partialImpactSugarAlcoholsG
                         val netC = Per100gMacros.computeNetCarbsPer100g(totalC, fiber, zeroA, partialA)
-                        val verdict = when {
-                            netC <= 6.0 -> KetoVerdict.KETO_FRIENDLY
-                            netC <= 18.0 -> KetoVerdict.MODERATE
-                            else -> KetoVerdict.NOT_KETO
-                        }
+                        val verdict = computeKetoVerdict(netC, item.ingredientsAudit.redFlags)
                         onSaveEdits(
                             item.copy(
                                 itemName = nameInput.trim().ifEmpty { item.itemName },
