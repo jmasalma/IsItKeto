@@ -31,6 +31,7 @@ import com.example.model.PortionPreset
 import com.example.model.SavedBowl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,9 +53,16 @@ enum class PantryFilter {
     KETO_FRIENDLY
 }
 
+sealed interface KeyTestState {
+    data object Idle : KeyTestState
+    data object Testing : KeyTestState
+    data class Success(val message: String) : KeyTestState
+    data class Failure(val message: String) : KeyTestState
+}
+
 sealed interface ScanUiState {
     data object Idle : ScanUiState
-    data object Analyzing : ScanUiState
+    data class Analyzing(val statusMessage: String? = null) : ScanUiState
     data object MissingKey : ScanUiState
     data class Result(
         val item: FoodItem,
@@ -115,6 +123,10 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
 
     private val _isSettingsOpen = MutableStateFlow(false)
     val isSettingsOpen: StateFlow<Boolean> = _isSettingsOpen.asStateFlow()
+
+    private val _keyTestState = MutableStateFlow<KeyTestState>(KeyTestState.Idle)
+    val keyTestState: StateFlow<KeyTestState> = _keyTestState.asStateFlow()
+    private var keyTestJob: Job? = null
 
     val allItems: StateFlow<List<FoodItem>> = pantryRepo.allItems
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -185,7 +197,39 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun closeSettings() {
+        clearKeyTestState()
         _isSettingsOpen.value = false
+    }
+
+    fun clearKeyTestState() {
+        keyTestJob?.cancel()
+        keyTestJob = null
+        _keyTestState.value = KeyTestState.Idle
+    }
+
+    fun testGeminiConnection(candidateKey: String) {
+        val cleaned = candidateKey.filterNot { it.isWhitespace() }
+        val effectiveKey = cleaned.ifEmpty {
+            when (val status = apiKeyStatus.value) {
+                is ApiKeyStatus.UserKey -> status.key
+                is ApiKeyStatus.BuildConfigFallback -> status.key
+                ApiKeyStatus.Missing -> ""
+            }
+        }
+        if (effectiveKey.isEmpty()) {
+            _keyTestState.value = KeyTestState.Failure("Enter or save a Gemini API key first.")
+            return
+        }
+        val modelId = selectedGeminiModel.value
+        keyTestJob?.cancel()
+        _keyTestState.value = KeyTestState.Testing
+        keyTestJob = viewModelScope.launch {
+            val result = geminiRepo.testApiKeyConnection(effectiveKey, modelId)
+            _keyTestState.value = result.fold(
+                onSuccess = { KeyTestState.Success(it) },
+                onFailure = { KeyTestState.Failure(it.localizedMessage ?: "Connection test failed.") }
+            )
+        }
     }
 
     fun setScanEngineMode(mode: ScanEngineMode) {
@@ -204,6 +248,7 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun saveApiKey(rawKey: String) {
+        clearKeyTestState()
         viewModelScope.launch {
             prefsRepo.saveUserGeminiApiKey(rawKey)
             if (_scanState.value is ScanUiState.MissingKey) {
@@ -214,6 +259,7 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun clearApiKey() {
+        clearKeyTestState()
         viewModelScope.launch {
             prefsRepo.clearUserGeminiApiKey()
             _statusBanner.value = "Removed saved Gemini API key."
@@ -221,6 +267,7 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun selectGeminiModel(modelId: String) {
+        clearKeyTestState()
         viewModelScope.launch {
             prefsRepo.setSelectedGeminiModel(modelId)
         }
@@ -291,7 +338,7 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
 
     fun quickLookupBundledFood(query: String) {
         viewModelScope.launch {
-            _scanState.value = ScanUiState.Analyzing
+            _scanState.value = ScanUiState.Analyzing()
             val matches = bundledCatalog.findMatches(detectedLabels = emptyList(), userHint = query, limit = 6)
             val primary = matches.firstOrNull()?.toFoodItem(
                 source = AnalysisSource.ON_DEVICE_VISION,
@@ -316,7 +363,7 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
     fun loadDevSampleLabel(preset: DevSamplePreset) {
         if (!BuildConfig.DEBUG) return
         viewModelScope.launch {
-            _scanState.value = ScanUiState.Analyzing
+            _scanState.value = ScanUiState.Analyzing()
             val photoTexts = withContext(Dispatchers.IO) {
                 DevSampleLabels.loadPhotoTexts(getApplication(), preset)
             }
@@ -354,7 +401,7 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
     private suspend fun runAnalysisInternal(context: Context) {
         val uris = _selectedPhotos.value
         val note = _scanNote.value.trim().ifEmpty { null }
-        _scanState.value = ScanUiState.Analyzing
+        _scanState.value = ScanUiState.Analyzing()
         var compressed: List<ByteArray> = emptyList()
         try {
             val usesCloud = aiRepository.willUseCloudGemini()
@@ -368,7 +415,13 @@ class IsItKetoViewModel(application: Application) : AndroidViewModel(application
                 return
             }
 
-            val outcome = aiRepository.analyzeFoodPhotos(compressed, note)
+            val outcome = aiRepository.analyzeFoodPhotos(
+                compressedJpegs = compressed,
+                userNote = note,
+                onStatusUpdate = { status ->
+                    _scanState.value = ScanUiState.Analyzing(status)
+                }
+            )
 
             // Immediately discard temporary images from memory & cache
             _selectedPhotos.value = emptyList()

@@ -17,3 +17,10 @@
 }
 -keep class com.google.android.gms.dynamite.descriptors.com.google.mlkit.** { *; }
 
+# Keep OkHttp / Okio optional platform references quiet and AsyncTimeout intact under R8
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

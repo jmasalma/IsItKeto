@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +48,7 @@ import com.example.R
 import com.example.data.preferences.ApiKeyStatus
 import com.example.data.preferences.GeminiModelOptions
 import com.example.data.preferences.ScanEngineMode
+import com.example.ui.KeyTestState
 import com.example.ui.theme.LocalKetoColors
 
 @Composable
@@ -55,9 +58,12 @@ fun SettingsDialog(
     currentUserKey: String?,
     selectedModel: String,
     autoFallbackEnabled: Boolean,
+    keyTestState: KeyTestState,
     onSelectScanEngineMode: (ScanEngineMode) -> Unit,
     onSaveApiKey: (String) -> Unit,
     onClearApiKey: () -> Unit,
+    onTestApiKey: (String) -> Unit,
+    onClearKeyTestState: () -> Unit,
     onSelectModel: (String) -> Unit,
     onToggleAutoFallback: (Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -201,7 +207,10 @@ fun SettingsDialog(
 
                 OutlinedTextField(
                     value = keyInput,
-                    onValueChange = { keyInput = it },
+                    onValueChange = {
+                        keyInput = it
+                        onClearKeyTestState()
+                    },
                     label = { Text("Google AI Studio API Key (Optional)") },
                     placeholder = { Text("AIza...") },
                     singleLine = true,
@@ -249,6 +258,88 @@ fun SettingsDialog(
                     }
                 }
 
+                val canTestKey = (keyInput.isNotBlank() || apiKeyStatus is ApiKeyStatus.BuildConfigFallback) &&
+                    keyTestState !is KeyTestState.Testing
+                OutlinedButton(
+                    onClick = { onTestApiKey(keyInput) },
+                    enabled = canTestKey,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("settings_test_key_button")
+                ) {
+                    if (keyTestState is KeyTestState.Testing) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Testing connection…")
+                    } else {
+                        Text("Test Key & Connection")
+                    }
+                }
+
+                when (keyTestState) {
+                    is KeyTestState.Success -> {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = ketoColors.ketoBg,
+                            border = BorderStroke(1.dp, ketoColors.ketoBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_test_key_result")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = "Connection succeeded",
+                                    tint = ketoColors.ketoFg,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = keyTestState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ketoColors.ketoFg
+                                )
+                            }
+                        }
+                    }
+                    is KeyTestState.Failure -> {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_test_key_result")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Warning,
+                                    contentDescription = "Connection failed",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = keyTestState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
+                    KeyTestState.Idle, KeyTestState.Testing -> Unit
+                }
+
                 Text(
                     text = "Gemini Free-Tier Model",
                     style = MaterialTheme.typography.titleSmall,
@@ -285,12 +376,12 @@ fun SettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = "Auto-Fallback on 429 / 503",
+                            text = "Auto-Fallback on timeout / 429 / 503",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Retry once with gemini-3.5-flash-lite if your primary model hits a transient free-tier limit.",
+                            text = "Retry once with a backup free-tier model (e.g. gemini-3.5-flash-lite) if your primary model times out or hits a transient limit.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

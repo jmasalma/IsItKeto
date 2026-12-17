@@ -50,7 +50,9 @@ class PreferencesRepository(private val context: Context) {
 
     val userGeminiApiKey: Flow<String?> = context.ketoPrefsDataStore.data.map { prefs ->
         val encrypted = prefs[encryptedUserApiKey] ?: return@map null
-        KeyStoreCryptoHelper.decrypt(encrypted)?.trim()?.takeIf { it.isNotEmpty() }
+        KeyStoreCryptoHelper.decrypt(encrypted)
+            ?.filterNot { it.isWhitespace() }
+            ?.takeIf { it.isNotEmpty() }
     }
 
     val selectedGeminiModel: Flow<String> = context.ketoPrefsDataStore.data.map { prefs ->
@@ -78,11 +80,11 @@ class PreferencesRepository(private val context: Context) {
     }
 
     fun resolveApiKeyStatus(userKey: String?): ApiKeyStatus {
-        val cleanedUser = userKey?.trim().orEmpty()
+        val cleanedUser = userKey?.filterNot { it.isWhitespace() }.orEmpty()
         if (cleanedUser.isNotEmpty()) {
             return ApiKeyStatus.UserKey(cleanedUser)
         }
-        val buildKey = BuildConfig.GEMINI_API_KEY.trim()
+        val buildKey = BuildConfig.GEMINI_API_KEY.filterNot { it.isWhitespace() }
         if (buildKey.isNotEmpty() && buildKey != "MY_GEMINI_API_KEY") {
             return ApiKeyStatus.BuildConfigFallback(buildKey)
         }
@@ -96,7 +98,7 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun saveUserGeminiApiKey(rawKey: String) {
-        val trimmed = rawKey.trim()
+        val trimmed = rawKey.filterNot { it.isWhitespace() }
         context.ketoPrefsDataStore.edit { prefs ->
             if (trimmed.isEmpty()) {
                 prefs.remove(encryptedUserApiKey)

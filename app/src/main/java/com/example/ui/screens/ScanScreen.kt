@@ -448,7 +448,11 @@ fun ScanScreen(
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
-                                        Text(stringResource(R.string.scan_analyzing_status))
+                                        Text(
+                                            text = scanState.statusMessage ?: stringResource(R.string.scan_analyzing_status),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     } else {
                                         Icon(
                                             imageVector = if (usesCloudGemini) KetoIcons.AutoAwesome() else KetoIcons.PhoneAndroid(),

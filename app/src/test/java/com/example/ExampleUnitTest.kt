@@ -1,6 +1,15 @@
 package com.example
 
+import com.example.data.ai.RequestPhase
+import com.example.data.ai.RequestPhaseTracker
+import com.example.data.ai.classifyNetworkFailure
+import com.example.data.ai.extractJsonObject
+import com.example.data.ai.fallbackModelFor
+import com.example.data.ai.isAsciiHeaderSafe
+import com.example.data.ai.sanitizeApiKey
+import com.example.data.ai.sortAddressesIpv4First
 import com.example.data.ondevice.NutritionLabelOcrParser
+import com.example.data.preferences.GeminiModelOptions
 import com.example.model.AnalysisSource
 import com.example.model.KetoVerdict
 import com.example.model.Per100gMacros
@@ -13,6 +22,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.InterruptedIOException
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 class ExampleUnitTest {
     @Test
@@ -350,5 +364,93 @@ class ExampleUnitTest {
         assertEquals("100g", PortionPreset("100g", 100.0).displayLabel())
         assertEquals("1 serving (55g)", PortionPreset("1 serving (55g)", 55.0).displayLabel())
         assertEquals("1 serving · 1 cup (55g)", PortionPreset("1 serving · 1 cup", 55.0).displayLabel())
+    }
+
+    @Test
+    fun extractJsonObject_handlesPlainFencedAndProseWithBracesInStrings() {
+        assertEquals("""{"item_name":"Avocado"}""", extractJsonObject("""  {"item_name":"Avocado"}  """))
+
+        val fenced = "```json\n{\"item_name\":\"Granola\",\"note\":\"Contains {trace} \\\"nuts\\\"\"}\n```"
+        assertEquals(
+            "{\"item_name\":\"Granola\",\"note\":\"Contains {trace} \\\"nuts\\\"\"}",
+            extractJsonObject(fenced)
+        )
+
+        val withProse = "Here is the result:\n{\"a\":1,\"b\":{\"c\":2}}\nHope that helps!"
+        assertEquals("{\"a\":1,\"b\":{\"c\":2}}", extractJsonObject(withProse))
+    }
+
+    @Test
+    fun sortAddressesIpv4First_prioritizesIpv4WhileRetainingIpv6Fallback() {
+        val v6a = InetAddress.getByName("2607:f8b0:4005:80b::200a")
+        val v4 = InetAddress.getByName("142.250.190.74")
+        val v6b = InetAddress.getByName("2001:4860:4860::8888")
+
+        val sorted = sortAddressesIpv4First(listOf(v6a, v4, v6b))
+        assertEquals(3, sorted.size)
+        assertTrue(sorted[0] is Inet4Address)
+        assertEquals(v4, sorted[0])
+        assertEquals(v6a, sorted[1])
+        assertEquals(v6b, sorted[2])
+
+        val ipv6Only = sortAddressesIpv4First(listOf(v6a, v6b))
+        assertEquals(listOf(v6a, v6b), ipv6Only)
+    }
+
+    @Test
+    fun sanitizeApiKey_andHeaderSafety_andFallbackModel() {
+        assertEquals("AIzaSyTest123", sanitizeApiKey("  AIzaSy\nTest\t123 "))
+        assertTrue(isAsciiHeaderSafe("AIzaSyTest_123-abc"))
+        assertFalse(isAsciiHeaderSafe("AIzaSy\u200BTest"))
+        assertFalse(isAsciiHeaderSafe(""))
+
+        assertEquals(GeminiModelOptions.MODEL_3_5_FLASH_LITE, fallbackModelFor(GeminiModelOptions.MODEL_3_8_FLASH))
+        assertEquals(GeminiModelOptions.MODEL_3_5_FLASH_LITE, fallbackModelFor(GeminiModelOptions.MODEL_3_6_FLASH))
+        assertEquals(GeminiModelOptions.MODEL_3_6_FLASH, fallbackModelFor(GeminiModelOptions.MODEL_3_5_FLASH_LITE))
+    }
+
+    @Test
+    fun classifyNetworkFailure_distinguishesConnectTimeoutFromReadTimeout() {
+        val connectTracker = RequestPhaseTracker(RequestPhase.CONNECT).apply {
+            recordAddress(InetAddress.getByName("142.250.190.74"))
+        }
+        val connectFailure = classifyNetworkFailure(
+            error = SocketTimeoutException("connect timed out"),
+            tracker = connectTracker,
+            modelId = GeminiModelOptions.MODEL_3_8_FLASH,
+            operationLabel = "label analysis",
+            connectTimeoutSec = 15,
+            writeTimeoutSec = 30,
+            readTimeoutSec = 40
+        )
+        assertFalse(connectFailure.isRetryableWithFallbackModel)
+        assertTrue(connectFailure.userMessage.contains("connecting", ignoreCase = true))
+        assertTrue(connectFailure.userMessage.contains("IPv4"))
+
+        val readTracker = RequestPhaseTracker(RequestPhase.WAITING_RESPONSE).apply { markConnected() }
+        val readFailure = classifyNetworkFailure(
+            error = InterruptedIOException("timeout"),
+            tracker = readTracker,
+            modelId = GeminiModelOptions.MODEL_3_8_FLASH,
+            operationLabel = "label analysis",
+            connectTimeoutSec = 15,
+            writeTimeoutSec = 30,
+            readTimeoutSec = 40
+        )
+        assertTrue(readFailure.isRetryableWithFallbackModel)
+        assertTrue(readFailure.userMessage.contains("waiting for a response", ignoreCase = true))
+
+        val dnsTracker = RequestPhaseTracker(RequestPhase.DNS)
+        val dnsFailure = classifyNetworkFailure(
+            error = UnknownHostException("generativelanguage.googleapis.com"),
+            tracker = dnsTracker,
+            modelId = GeminiModelOptions.MODEL_3_8_FLASH,
+            operationLabel = "connection test",
+            connectTimeoutSec = 10,
+            writeTimeoutSec = 10,
+            readTimeoutSec = 12
+        )
+        assertFalse(dnsFailure.isRetryableWithFallbackModel)
+        assertTrue(dnsFailure.userMessage.contains("generativelanguage.googleapis.com"))
     }
 }

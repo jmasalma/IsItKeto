@@ -70,6 +70,7 @@ fun IsItKetoApp(
     val autoFallbackEnabled by viewModel.autoFallbackEnabled.collectAsStateWithLifecycle()
     val showAiDisclosureDialog by viewModel.showAiDisclosureDialog.collectAsStateWithLifecycle()
     val isSettingsOpen by viewModel.isSettingsOpen.collectAsStateWithLifecycle()
+    val keyTestState by viewModel.keyTestState.collectAsStateWithLifecycle()
 
     val allItems by viewModel.allItems.collectAsStateWithLifecycle()
     val filteredPantryItems by viewModel.filteredPantryItems.collectAsStateWithLifecycle()
@@ -279,9 +280,12 @@ fun IsItKetoApp(
             currentUserKey = userGeminiApiKey,
             selectedModel = selectedModel,
             autoFallbackEnabled = autoFallbackEnabled,
+            keyTestState = keyTestState,
             onSelectScanEngineMode = viewModel::setScanEngineMode,
             onSaveApiKey = viewModel::saveApiKey,
             onClearApiKey = viewModel::clearApiKey,
+            onTestApiKey = viewModel::testGeminiConnection,
+            onClearKeyTestState = viewModel::clearKeyTestState,
             onSelectModel = viewModel::selectGeminiModel,
             onToggleAutoFallback = viewModel::setAutoFallback,
             onDismiss = viewModel::closeSettings
